@@ -70,4 +70,6 @@ La Fase 1 tiene gestor, publicación conectada al HTML público, galerías por �
 
 La sección **Operación** del panel reúne el catálogo, la producción, el kardex, las remisiones, el escaneo y los reportes. La [guía de Fase 3](docs/fase-3/estado.md) explica la preparación del dispositivo, el trabajo sin conexión y los pendientes de aceptación institucional.
 
+La [Fase 4](docs/fase-4/estado.md) inicia el 11 de noviembre de 2026 con QA local y pruebas adicionales de seguridad. Su plan incluye completar la cobertura, resolver las brechas de usuarios y auditoría, preparar manuales y validar recuperación, carga, despliegue y aceptación con el Módulo. El inicio no implica aprobación de producción ni cierre de los pendientes institucionales.
+
 El alojamiento, subdominio y TLS y la comprobación física de la báscula continúan pendientes institucionales de [Fase 0](docs/fase-0/estado.md).
