@@ -24,6 +24,8 @@ La verificación general aprobó 165 pruebas, análisis estático, formato y rev
 
 ## Secuencia de trabajo
 
+La [validación local del 14 de noviembre](pruebas-locales.md) aprobó MySQL, respaldo/restauración y los recorridos de las fases 1 a 3. Amplió los casos SEC-06, SEC-08, SEC-09, SEC-13, SEC-14, SEC-18 y SEC-19. La prueba CP-32 detectó reutilización de folios al recuperar una instantánea antigua y queda pendiente de corrección.
+
 | Bloque                           | Trabajo y evidencia de salida                                                                                                                                         | Estado                  |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | 4.1 Seguridad y trazabilidad     | Completar la matriz rol/acción y SEC-01 a SEC-19; revisar CP-01 a CP-32, cobertura y listas de producción. Corregir brechas con pruebas de regresión.                 | Iniciado                |

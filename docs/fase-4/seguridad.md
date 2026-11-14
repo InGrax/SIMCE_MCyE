@@ -1,5 +1,7 @@
 # Cobertura inicial de seguridad
 
+Actualización del 14 de noviembre: se ejecutaron casos adicionales de SEC-06, SEC-08, SEC-09, SEC-13, SEC-14, SEC-18 y SEC-19, incluidos MySQL y navegador. Los resultados y el defecto CP-32 se detallan en [pruebas-locales.md](pruebas-locales.md). La tabla siguiente conserva la evaluación inicial del 11 de noviembre.
+
 Revisión del 11 de noviembre de 2026 contra §12.3 de la especificación v0.2. Las rutas de pruebas se refieren a `packages/api/test/`, salvo indicación distinta. «Parcial» identifica una evidencia existente que no demuestra todavía todo el caso normativo.
 
 | Caso   | Evidencia localizada                                                            | Estado y trabajo restante                                                                                                   |
