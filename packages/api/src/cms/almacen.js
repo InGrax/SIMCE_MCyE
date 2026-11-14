@@ -3,11 +3,16 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { crearEstadoInicial, actualizarEstado } from './contenido.js';
 import { renombrarAtomico } from './archivoAtomico.js';
+import { marcarRestauracionOperativa } from '../operacion/recuperacion.js';
 
 export class AlmacenCmsArchivo {
-  constructor(archivo, inicial = crearEstadoInicial()) {
+  constructor(archivo, inicial) {
     this.archivo = archivo;
-    this.inicial = inicial;
+    // Una instantánea suministrada para un archivo nuevo es una restauración.
+    this.inicial =
+      inicial === undefined
+        ? crearEstadoInicial()
+        : marcarRestauracionOperativa(structuredClone(inicial));
     this.cola = Promise.resolve();
   }
   async leer() {

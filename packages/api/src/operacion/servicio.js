@@ -13,6 +13,7 @@ import { ErrorApi } from '../errores.js';
 import { auditar } from '../cms/contenido.js';
 import { serializarEstable } from '../servicios/sincronizarOperacion.js';
 import { emitirDocumentos } from './documentos.js';
+import { exigirOperacionDisponible } from './recuperacion.js';
 
 const huella = (valor) => createHash('sha256').update(serializarEstable(valor)).digest('hex');
 const permisos = () =>
@@ -58,6 +59,7 @@ export function crearServicioOperacion(
         (u) => u.id === usuario.id && u.activo && !u.debeCambiar,
       );
       if (!actual || !rolesOperativos.includes(actual.rol)) throw permisos();
+      exigirOperacionDisponible(tx.estado);
       const anterior = await tx.recibo(operacionUuid);
       if (anterior) {
         if (anterior.autor_uuid !== autorUuid || anterior.huella !== hash)
@@ -185,6 +187,7 @@ export function crearServicioOperacion(
     },
     resolver(uuid, motivo, usuario) {
       return almacen.cambiar(async (tx) => {
+        exigirOperacionDisponible(tx.estado);
         const actual = tx.estado.usuarios.find(
           (u) => u.id === usuario.id && u.activo && !u.debeCambiar,
         );

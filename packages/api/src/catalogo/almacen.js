@@ -1,4 +1,5 @@
 import { auditar } from '../cms/contenido.js';
+import { exigirOperacionDisponible } from '../operacion/recuperacion.js';
 
 const tablas = {
   lineas: 'lineas_producto',
@@ -43,6 +44,7 @@ export function crearAlmacenCatalogo(almacen, db) {
     },
     guardar(usuario, preparar) {
       return almacen.cambiar(async (estado, trx) => {
+        exigirOperacionDisponible(estado);
         const catalogo = await leerEn(estado, trx);
         if (!trx) estado.catalogoOperativo = catalogo;
         const { tipo, fila, accion, anterior } = preparar(catalogo);

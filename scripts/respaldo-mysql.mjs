@@ -5,6 +5,7 @@ import { ejecutarClienteMysql } from './lib/mysql-cliente.mjs';
 import { cifrarRespaldo, abrirRespaldo, sha256 } from './lib/respaldo.mjs';
 import { AlmacenCmsMysql } from '../packages/api/src/cms/almacen.js';
 import { auditar } from '../packages/api/src/cms/contenido.js';
+import { marcarRestauracionOperativa } from '../packages/api/src/operacion/recuperacion.js';
 
 export function conectarBase(base, entorno = process.env) {
   return knex({
@@ -67,12 +68,13 @@ export async function restaurarPruebaMysql({
     throw new Error('La carpeta de restauración de medios debe estar vacía.');
   // Se verifica todo el paquete antes de ejecutar SQL o escribir imágenes.
   await ejecutarClienteMysql('mysql', base, paquete.sql, entorno);
+  const almacen = new AlmacenCmsMysql(db);
+  await almacen.cambiar(marcarRestauracionOperativa);
   for (const medio of paquete.medios)
     await writeFile(join(carpetaMedios, medio.nombre), Buffer.from(medio.contenido, 'base64'), {
       flag: 'wx',
       mode: 0o600,
     });
-  const almacen = new AlmacenCmsMysql(db);
   const estado = await almacen.leer();
   for (const imagen of estado.medios) {
     const nombre = imagen.ruta.replace(/^\/medios\//, '');

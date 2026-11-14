@@ -19,7 +19,7 @@ describeMysql('repositorio MySQL', () => {
   beforeEach(async () => {
     await baseDatos('operaciones_sincronizacion').del();
     await baseDatos('remisiones').del();
-    await baseDatos('consecutivos_folio').del();
+    // El contador también pertenece a las pruebas operativas; nunca retrocederlo.
   });
 
   afterAll(async () => {

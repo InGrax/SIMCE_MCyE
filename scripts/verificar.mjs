@@ -23,6 +23,7 @@ for (const paquete of ['api', 'dominio', 'panel', 'portal'])
       ...(modo === 'cobertura' ? ['--coverage'] : []),
     ],
   ]);
+comandos.push([raiz, ['scripts/verificar-folios-restaurados.mjs']]);
 for (const [cwd, args] of comandos)
   await new Promise((ok, no) => {
     const proceso = spawn(process.execPath, args, { cwd, stdio: 'inherit' });

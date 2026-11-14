@@ -12,6 +12,12 @@ import { crearAutenticacion, hashClave } from '../packages/api/src/cms/autentica
 import { crearRutasCms } from '../packages/api/src/cms/rutas.js';
 import { crearAplicacion } from '../packages/api/src/app.js';
 import { sha256 } from './lib/respaldo.mjs';
+import { prepararEmision } from './lib/prueba-recuperacion.mjs';
+import {
+  exportarCorteOperativo,
+  conciliarCorteOperativo,
+} from '../packages/api/src/operacion/recuperacion.js';
+import { abrirCorte, cifrarCorte } from './lib/corte-cifrado.mjs';
 
 const raiz = resolve(import.meta.dirname, '..');
 const base = process.env.DATABASE_NAME;
@@ -134,6 +140,8 @@ try {
   await cerrar();
   reporte.pasos.push('Contenido e imagen conservados al reiniciar la API con MySQL');
   const publico = proyectarPortal(await almacen.leer());
+  const cp32 = await prepararEmision(almacen, db);
+  await cp32.cerrar(almacen, db);
   const remisiones = await db('remisiones').select('remision_uuid', 'folio_final');
   const registros = (conexion) =>
     conexion('operacion_registros').select('*').orderBy(['tipo', 'uuid']);
@@ -143,6 +151,11 @@ try {
   const documentos = await archivosPdf(db);
   const archivo = join(carpeta, 'copia.simcebk');
   const manifiesto = await crearRespaldoMysql({ db, base, carpetaMedios: medios, archivo, clave });
+  const posterior = await cp32.cerrar(almacen, db);
+  const corte = abrirCorte(
+    cifrarCorte(await exportarCorteOperativo(almacen, cp32.catalogo), clave),
+    clave,
+  );
   assert.ok(!(await readFile(archivo)).includes(Buffer.from('respaldo@example.test')));
   await restaurarPruebaMysql({
     db: dbDestino,
@@ -162,6 +175,38 @@ try {
   assert.equal(sha256(await readFile(join(mediosRestaurados, nombre))), sha256(imagen));
   assert.ok(recuperado.sesiones.every((s) => s.revocado));
   assert.ok(recuperado.recuperaciones.every((s) => s.usado));
+  const destinoCms = new AlmacenCmsMysql(dbDestino);
+  assert.equal(recuperado.restauracionOperativa.estado, 'PENDIENTE');
+  await assert.rejects(cp32.cerrar(destinoCms, dbDestino), { codigo: 'RECONCILIACION_REQUERIDA' });
+  const opciones = {
+    confirmarCorteCompleto: true,
+    motivo: 'Emisiones originales verificadas en prueba CP-32 MySQL',
+  };
+  await assert.rejects(
+    conciliarCorteOperativo(destinoCms, { ...corte, origen: randomUUID() }, opciones),
+    { codigo: 'RECUPERACION_INVALIDA' },
+  );
+  assert.deepEqual(await registros(dbDestino), nucleo);
+  await conciliarCorteOperativo(destinoCms, corte, opciones);
+  assert.deepEqual(await registros(dbDestino), await registros(db));
+  assert.deepEqual(await archivosPdf(dbDestino), await archivosPdf(db));
+  const repetida = await cp32
+    .servicio(destinoCms, dbDestino)
+    .procesar(posterior.comandos.at(-1), cp32.usuario);
+  assert.equal(repetida.repetida, true);
+  assert.equal(
+    repetida.cambios.find((c) => c.tipo === 'remisiones').registro.folioFinal,
+    posterior.remision.folioFinal,
+  );
+  assert.equal((await conciliarCorteOperativo(destinoCms, corte, opciones)).repetida, true);
+  const siguiente = await cp32.cerrar(destinoCms, dbDestino);
+  assert.equal(
+    Number(siguiente.remision.folioFinal.split('-').at(-1)),
+    Number(posterior.remision.folioFinal.split('-').at(-1)) + 1,
+  );
+  reporte.pasos.push(
+    'CP-32 MySQL: cierre bloqueado tras recuperar copia antigua, conciliación cifrada de emisiones posteriores, PDF y recibos originales conservados y siguiente folio sin reutilización',
+  );
   reporte.pasos.push(
     'Volcado consistente de toda la base y manifiesto de imágenes',
     'Respaldo cifrado con AES-256-GCM',

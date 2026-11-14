@@ -49,13 +49,13 @@ export function crearAplicacion({
       siguiente(error);
     }
   });
-  if (!cms || process.env.NODE_ENV !== 'production') {
-    if (cms)
-      app.use(
-        '/api/v1/sync',
-        cms.auth.identificar,
-        cms.auth.permitir(['operador', 'responsable', 'admin']),
-      );
+  if (cms)
+    app.use(
+      '/api/v1/sync',
+      cms.auth.identificar,
+      cms.auth.permitir(['operador', 'responsable', 'admin']),
+    );
+  if (!cms) {
     app.use('/api/v1/sync', crearRutasSincronizacion(sincronizacion));
   }
 
