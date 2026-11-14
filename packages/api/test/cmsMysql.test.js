@@ -30,17 +30,20 @@ conMysql('gestor persistente MySQL', () => {
   it('serializa escritores concurrentes y conserva el estado al recrear el repositorio', async () => {
     const id = randomUUID();
     await almacen.cambiar((s) => {
-      s.auditoria.push({ id, accion: 'PRUEBA', cantidad: 0 });
+      s.contadorPrueba = { id, cantidad: 0 };
     });
     await Promise.all(
       Array.from({ length: 5 }, () =>
         almacen.cambiar((s) => {
-          s.auditoria.find((a) => a.id === id).cantidad++;
+          s.contadorPrueba.cantidad++;
         }),
       ),
     );
     const recuperado = await new AlmacenCmsMysql(db).leer();
-    expect(recuperado.auditoria.find((a) => a.id === id).cantidad).toBe(5);
+    expect(recuperado.contadorPrueba).toEqual({ id, cantidad: 5 });
+    await almacen.cambiar((s) => {
+      delete s.contadorPrueba;
+    });
   });
   it('bloquea consultas duplicadas concurrentes y conserva el seguimiento privado de la inscripción', async () => {
     const id = randomUUID();

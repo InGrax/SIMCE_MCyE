@@ -8,7 +8,8 @@ import { PanelMarco } from './PanelMarco.jsx';
 import { OperacionesPanel } from './operacion/OperacionesPanel.jsx';
 import { operacionLocal } from '../local/operacion.js';
 import { sincronizarOperacionLocal } from '../servicios/operacion.js';
-import { fechaPanel } from './DetalleAtencion.jsx';
+import { UsuariosPanel } from './UsuariosPanel.jsx';
+import { AuditoriaPanel } from './AuditoriaPanel.jsx';
 import { RecuperarAcceso, RestablecerAcceso } from './RecuperarAcceso.jsx';
 import './gestor.css';
 
@@ -317,7 +318,6 @@ export function GestorContenido() {
   const [ocupado, cambiarOcupado] = useState(false);
   const [confirmar, confirmarRevision] = useState(false);
   const [previa, cambiarPrevia] = useState('');
-  const [auditoria, cambiarAuditoria] = useState(null);
   const [vista, cambiarVista] = useState(null);
   const [espacio, cambiarEspacio] = useState('ficha');
   const [motivoFechas, cambiarMotivoFechas] = useState('');
@@ -358,7 +358,6 @@ export function GestorContenido() {
       cambiarTipo('area');
       cambiarDatos({});
       cambiarPrevia('');
-      cambiarAuditoria(null);
       cambiarVista(null);
       cambiarEspacio('ficha');
       confirmarRevision(false);
@@ -609,8 +608,6 @@ export function GestorContenido() {
     cambiarError('');
     cambiarMensaje('');
     window.scrollTo({ top: 0, behavior: 'instant' });
-    if (destino === 'bitacora')
-      ejecutar(async () => cambiarAuditoria(await consultarApi('/cms/auditoria')));
   }
   const estado = (
     <>
@@ -733,39 +730,10 @@ export function GestorContenido() {
           ocupado={ocupado}
           participantes={vistaActual === 'participantes'}
         />
+      ) : vistaActual === 'usuarios' ? (
+        <UsuariosPanel ejecutar={ejecutar} ocupado={ocupado} avisar={cambiarMensaje} />
       ) : vistaActual === 'bitacora' ? (
-        <section className="cms-auditoria" aria-labelledby="titulo-auditoria">
-          <div className="cms-bandeja-barra">
-            <h2 id="titulo-auditoria">Actividad reciente</h2>
-            <button
-              type="button"
-              className="secundario"
-              disabled={ocupado}
-              onClick={() =>
-                ejecutar(async () => cambiarAuditoria(await consultarApi('/cms/auditoria')))
-              }
-            >
-              Actualizar bitácora
-            </button>
-          </div>
-          {auditoria?.length ? (
-            <ol>
-              {auditoria.map((evento) => (
-                <li key={evento.id}>
-                  <time dateTime={evento.momento}>{fechaPanel(evento.momento)}</time>
-                  <strong>{evento.accion.toLowerCase().replaceAll('_', ' ')}</strong>
-                  <small>
-                    Recurso: {evento.recurso} · Cuenta: {evento.usuarioId}
-                  </small>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p role="status">
-              {ocupado ? 'Cargando actividad…' : 'No hay movimientos para mostrar.'}
-            </p>
-          )}
-        </section>
+        <AuditoriaPanel ejecutar={ejecutar} ocupado={ocupado} />
       ) : (
         <div className="cms-columnas">
           <aside className="cms-listado">

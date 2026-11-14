@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { crearEstadoInicial, actualizarEstado } from './contenido.js';
 import { renombrarAtomico } from './archivoAtomico.js';
 import { marcarRestauracionOperativa } from '../operacion/recuperacion.js';
+import { iniciarAuditoria, completarAuditoria } from './auditoria.js';
 
 export class AlmacenCmsArchivo {
   constructor(archivo, inicial) {
@@ -26,7 +27,9 @@ export class AlmacenCmsArchivo {
   cambiar(funcion) {
     const operacion = this.cola.then(async () => {
       const estado = await this.leer();
+      const auditoria = iniciarAuditoria(estado);
       const resultado = await funcion(estado);
+      completarAuditoria(estado, auditoria);
       await mkdir(dirname(this.archivo), { recursive: true });
       const temporal = `${this.archivo}.${randomUUID()}.tmp`;
       await writeFile(temporal, JSON.stringify(estado), { mode: 0o600 });
@@ -61,7 +64,9 @@ export class AlmacenCmsMysql {
       const estado = actualizarEstado(
         typeof fila.documento === 'string' ? JSON.parse(fila.documento) : fila.documento,
       );
+      const auditoria = iniciarAuditoria(estado);
       const resultado = await funcion(estado, trx);
+      completarAuditoria(estado, auditoria);
       await trx('cms_estado')
         .where({ id: 1 })
         .update({ documento: JSON.stringify(estado), actualizado_en: trx.fn.now() });

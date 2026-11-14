@@ -1,0 +1,192 @@
+import { useEffect, useState } from 'react';
+import { consultarApi } from '../servicios/sesion.js';
+
+const roles = {
+  editor: 'Editor',
+  operador: 'Operador',
+  responsable: 'Responsable',
+  admin: 'Administrador',
+};
+const nuevo = () => ({ correo: '', rol: 'operador', clave: '', activo: true });
+export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
+  const [usuarios, establecerUsuarios] = useState([]);
+  const [datos, establecerDatos] = useState(nuevo);
+  const [sesiones, establecerSesiones] = useState(null);
+  const [motivo, establecerMotivo] = useState('');
+  async function cargar() {
+    establecerUsuarios(await consultarApi('/usuarios'));
+  }
+  useEffect(() => {
+    ejecutar(cargar);
+  }, []);
+  function seleccionar(usuario) {
+    establecerDatos(usuario ? { ...usuario, clave: '' } : nuevo());
+    establecerSesiones(null);
+    establecerMotivo('');
+  }
+  async function guardar(evento) {
+    evento.preventDefault();
+    await ejecutar(async () => {
+      const payload = datos.id
+        ? { correo: datos.correo, rol: datos.rol, activo: datos.activo, version: datos.version }
+        : { correo: datos.correo, rol: datos.rol, clave: datos.clave };
+      await consultarApi(datos.id ? `/usuarios/${datos.id}` : '/usuarios', {
+        metodo: datos.id ? 'PATCH' : 'POST',
+        datos: payload,
+      });
+      seleccionar(null);
+      await cargar();
+      avisar(
+        datos.id
+          ? 'Cuenta actualizada. Sus sesiones y enlaces anteriores se invalidaron.'
+          : 'Cuenta creada. Debe cambiar su contraseña en el primer ingreso.',
+      );
+    });
+  }
+  return (
+    <section className="cms-usuarios" aria-label="Administración de usuarios">
+      <div className="cms-bandeja-barra">
+        <h2>Cuentas del módulo</h2>
+        <button type="button" disabled={ocupado} onClick={() => ejecutar(cargar)}>
+          Actualizar cuentas
+        </button>
+      </div>
+      <div className="cms-columnas">
+        <aside className="cms-listado">
+          <button type="button" disabled={ocupado} onClick={() => seleccionar(null)}>
+            Nueva cuenta
+          </button>
+          <ul>
+            {usuarios.map((u) => (
+              <li key={u.id}>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  aria-pressed={datos.id === u.id}
+                  onClick={() => seleccionar(u)}
+                >
+                  {u.correo} · {roles[u.rol]} · {u.activo ? 'Activa' : 'Inactiva'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <div className="cms-editor">
+          <h2>{datos.id ? 'Editar cuenta' : 'Crear cuenta'}</h2>
+          <form onSubmit={guardar}>
+            <fieldset disabled={ocupado}>
+              <label>
+                Correo de la cuenta
+                <input
+                  type="email"
+                  required
+                  maxLength={254}
+                  autoComplete="off"
+                  value={datos.correo}
+                  onChange={(e) => establecerDatos({ ...datos, correo: e.target.value })}
+                />
+              </label>
+              <label>
+                Rol de la cuenta
+                <select
+                  value={datos.rol}
+                  onChange={(e) => establecerDatos({ ...datos, rol: e.target.value })}
+                >
+                  {Object.entries(roles).map(([id, nombre]) => (
+                    <option key={id} value={id}>
+                      {nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!datos.id ? (
+                <>
+                  <label>
+                    Contraseña inicial
+                    <input
+                      type="password"
+                      required
+                      minLength={10}
+                      maxLength={200}
+                      autoComplete="new-password"
+                      value={datos.clave}
+                      onChange={(e) => establecerDatos({ ...datos, clave: e.target.value })}
+                    />
+                  </label>
+                  <p>
+                    La persona deberá cambiarla al ingresar. Entrégala por el canal privado
+                    acordado.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={datos.activo}
+                      onChange={(e) => establecerDatos({ ...datos, activo: e.target.checked })}
+                    />
+                    Cuenta activa
+                  </label>
+                  <p>
+                    Guardar cierra las sesiones de esta cuenta e invalida sus enlaces de
+                    recuperación.
+                  </p>
+                </>
+              )}
+              <button type="submit">{datos.id ? 'Guardar cuenta' : 'Crear cuenta'}</button>
+            </fieldset>
+          </form>
+          {datos.id && (
+            <section aria-label="Sesiones de la cuenta">
+              <h3>Sesiones</h3>
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() =>
+                  ejecutar(async () =>
+                    establecerSesiones(await consultarApi(`/usuarios/${datos.id}/sesiones`)),
+                  )
+                }
+              >
+                Consultar sesiones
+              </button>
+              {sesiones !== null && <p role="status">Sesiones activas: {sesiones.length}</p>}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  ejecutar(async () => {
+                    const cuenta = await consultarApi(`/usuarios/${datos.id}/revocar-sesiones`, {
+                      metodo: 'POST',
+                      datos: { version: datos.version, motivo },
+                    });
+                    establecerDatos({ ...cuenta, clave: '' });
+                    establecerSesiones([]);
+                    establecerMotivo('');
+                    await cargar();
+                    avisar('Sesiones revocadas. La cuenta podrá volver a iniciar sesión.');
+                  });
+                }}
+              >
+                <label>
+                  Motivo de revocación
+                  <input
+                    required
+                    minLength={5}
+                    maxLength={500}
+                    value={motivo}
+                    onChange={(e) => establecerMotivo(e.target.value)}
+                    disabled={ocupado}
+                  />
+                </label>
+                <button type="submit" disabled={ocupado}>
+                  Revocar todas las sesiones
+                </button>
+              </form>
+            </section>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

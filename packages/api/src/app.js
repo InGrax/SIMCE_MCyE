@@ -6,6 +6,7 @@ import { RepositorioSincronizacionMemoria } from './repositorios/sincronizacionM
 import { crearRutasSincronizacion } from './rutas/sincronizacion.js';
 import { crearServicioSincronizacion } from './servicios/sincronizarOperacion.js';
 import { ErrorDominio } from '@simce/dominio';
+import { contextoAuditoria } from './cms/auditoria.js';
 
 export function crearAplicacion({
   repositorio = new RepositorioSincronizacionMemoria(),
@@ -18,6 +19,7 @@ export function crearAplicacion({
   app.use(express.json({ limit: '1mb' }));
   app.disable('x-powered-by');
   app.use(compression());
+  app.use((req, _res, next) => contextoAuditoria.run({ canal: 'http', ip: req.ip }, next));
   app.use((_req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'strict-origin-when-cross-origin');

@@ -145,6 +145,8 @@ try {
       'test/cmsMysql.test.js',
       'test/catalogo.test.js',
       'test/operacion.test.js',
+      'test/usuarios.test.js',
+      'test/auditoria.test.js',
       '--no-file-parallelism',
     ],
     resolve(raiz, 'packages/api'),

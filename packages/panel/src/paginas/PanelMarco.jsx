@@ -4,6 +4,7 @@ const vistas = {
   talleres: ['Talleres', 'Edita las convocatorias y configura fechas, sede y cupo.'],
   contenido: ['Contenido', 'Edita, revisa y publica la información del portal.'],
   bitacora: ['Bitácora', 'Consulta los últimos movimientos del panel.'],
+  usuarios: ['Usuarios', 'Administra cuentas, roles y sesiones de acceso.'],
   operacion: ['Operación', 'Registra producción y remisiones y consulta existencias del Módulo.'],
 };
 const roles = {
@@ -13,6 +14,9 @@ const roles = {
   operador: 'Operador',
 };
 const iconos = {
+  usuarios: (
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m11-3v6m-3-3h6" />
+  ),
   solicitudes: (
     <>
       <path d="M4 4h16v12H8l-4 4V4Z" />
@@ -53,7 +57,15 @@ export function PanelMarco({
   const secciones = modoLocal
     ? ['operacion']
     : ['responsable', 'admin'].includes(usuario.rol)
-      ? ['solicitudes', 'participantes', 'talleres', 'contenido', 'operacion', 'bitacora']
+      ? [
+          'solicitudes',
+          'participantes',
+          'talleres',
+          'contenido',
+          'operacion',
+          'bitacora',
+          ...(usuario.rol === 'admin' ? ['usuarios'] : []),
+        ]
       : usuario.rol === 'editor'
         ? ['talleres', 'contenido']
         : ['operacion'];

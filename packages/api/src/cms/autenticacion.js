@@ -3,6 +3,7 @@ import argon2 from 'argon2';
 import { SignJWT, jwtVerify } from 'jose';
 import { ErrorApi } from '../errores.js';
 import { auditar } from './contenido.js';
+import { contextoAuditoria } from './auditoria.js';
 
 const huella = (valor) => createHash('sha256').update(valor).digest('hex');
 export const roles = ['editor', 'operador', 'responsable', 'admin'];
@@ -123,6 +124,8 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
         rol: usuario.rol,
         debeCambiar: usuario.debeCambiar,
       };
+      req.familiaSesion = payload.familia;
+      if (contextoAuditoria.getStore()) contextoAuditoria.getStore().usuarioId = usuario.id;
       next();
     } catch {
       next(noAutenticado());
@@ -178,6 +181,7 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
     const resultado = await almacen.cambiar(async (estado) => {
       const sesion = estado.sesiones.find((s) => s.hash === huella(valor));
       if (!sesion) return null;
+      if (contextoAuditoria.getStore()) contextoAuditoria.getStore().usuarioId = sesion.usuarioId;
       if (
         sesion.usado ||
         sesion.revocado ||
@@ -207,6 +211,8 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
     if (valor)
       await almacen.cambiar((estado) => {
         const sesion = estado.sesiones.find((s) => s.hash === huella(valor));
+        if (sesion && contextoAuditoria.getStore())
+          contextoAuditoria.getStore().usuarioId = sesion.usuarioId;
         if (sesion)
           estado.sesiones
             .filter((s) => s.familia === sesion.familia)

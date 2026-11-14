@@ -72,7 +72,6 @@ describe.each(modos)('catálogo operativo con almacenamiento %s', (modo) => {
         await almacen.cambiar((s) => {
           s.usuarios = s.usuarios.filter((u) => !ids.has(u.id));
           s.sesiones = s.sesiones.filter((sesion) => !ids.has(sesion.usuarioId));
-          s.auditoria = s.auditoria.filter((evento) => !ids.has(evento.usuarioId));
         });
       }
     } finally {

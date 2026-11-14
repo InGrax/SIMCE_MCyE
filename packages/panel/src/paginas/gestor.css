@@ -508,6 +508,26 @@
   border-radius: 14px;
   min-width: 0;
 }
+.cms-usuarios fieldset,
+.cms-filtros-auditoria {
+  display: grid;
+  gap: 16px;
+  border: 0;
+  padding: 18px;
+  min-width: 0;
+}
+.cms-filtros-auditoria {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.cms-usuarios .cms-listado button {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.cms-auditoria pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .cms-bandeja-barra {
   display: flex;
   justify-content: space-between;

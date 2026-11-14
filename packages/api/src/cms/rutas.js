@@ -1,4 +1,6 @@
 import express from 'express';
+import { crearRutasUsuarios } from './usuarios.js';
+import { consultarAuditoria } from './auditoria.js';
 import { crearRutasCatalogo } from '../catalogo/rutas.js';
 import { crearRutasOperacion } from '../operacion/rutas.js';
 import { crearRutasTalleres } from '../talleres/rutas.js';
@@ -76,6 +78,7 @@ export function crearRutasCms({
     next();
   });
   router.use(crearRutasTalleres({ almacen, auth, publicador, enviarReciboConsulta }));
+  router.use(crearRutasUsuarios({ almacen, auth }));
   if (catalogo) router.use(crearRutasCatalogo({ auth, catalogo, perfil }));
   if (operacion) router.use(crearRutasOperacion({ auth, operacion }));
   router.get('/publico/contenido', async (_req, res) =>
@@ -150,8 +153,8 @@ export function crearRutasCms({
       revisionHtml: estado.revisionHtml,
     });
   });
-  router.get('/cms/auditoria', auth.permitir(responsables), async (_req, res) =>
-    res.json((await almacen.leer()).auditoria.slice(-200).reverse()),
+  router.get('/cms/auditoria', auth.permitir(responsables), async (req, res) =>
+    res.json(consultarAuditoria(await almacen.leer(), req.query)),
   );
   router.get('/cms/intereses', auth.permitir(responsables), async (req, res) => {
     const salida = await almacen.cambiar((estado) => {

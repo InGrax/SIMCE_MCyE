@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as inicial from '../../../portal/src/contenido.js';
 import { ErrorApi } from '../errores.js';
 import { proyectarTaller } from '../talleres/reglas.js';
+import { contextoAuditoria, sinSecretos } from './auditoria.js';
 
 export const tipos = [
   'area',
@@ -339,12 +340,14 @@ export function proyectarPortal(estado) {
   return contenido;
 }
 
-export function auditar(estado, usuario, accion, recurso) {
+export function auditar(estado, usuario, accion, recurso, detalles = {}) {
   estado.auditoria.push({
     id: randomUUID(),
     usuarioId: usuario.id,
     accion,
     recurso,
     momento: new Date().toISOString(),
+    origen: structuredClone(contextoAuditoria.getStore() ?? { canal: 'sistema' }),
+    ...sinSecretos(structuredClone(detalles)),
   });
 }

@@ -118,6 +118,28 @@ export function crearServicioOperacion(
           ) ?? null;
         conflicto = { uuid: operacionUuid, comando, servidor, resultado, resolucion: null };
       }
+      const valores = (posterior) =>
+        (cambios ?? []).map(({ tipo, registro }) => {
+          const valor = posterior
+            ? registro
+            : (registros[tipo].find((r) => r.uuid === registro.uuid) ?? null);
+          if (
+            tipo === 'remisiones' &&
+            ['AGREGAR_RENGLON', 'QUITAR_RENGLON'].includes(comando.tipo) &&
+            valor
+          ) {
+            const { renglones, ...cabecera } = valor;
+            return {
+              tipo,
+              registro: {
+                ...cabecera,
+                renglon: renglones.find((r) => r.uuid === comando.payload.renglonUuid) ?? null,
+              },
+            };
+          }
+          return { tipo, registro: valor };
+        });
+      const valoresAnteriores = structuredClone(valores(false));
       if (cambios) {
         if (comando.tipo === 'CERRAR_REMISION') await emitirDocumentos(tx, cambios, momento);
         await tx.guardarCambios(cambios, resultado.cambios);
@@ -127,7 +149,13 @@ export function crearServicioOperacion(
         { autor_uuid: autorUuid, huella: hash, resultado },
         conflicto,
       );
-      auditar(tx.estado, actual, conflicto ? 'RECHAZAR_OPERACION' : comando.tipo, agregadoId);
+      auditar(tx.estado, actual, conflicto ? 'RECHAZAR_OPERACION' : comando.tipo, agregadoId, {
+        entidad: cambios?.[0]?.tipo ?? 'conflictos',
+        anterior: valoresAnteriores,
+        posterior: cambios ? valores(true) : { codigo: resultado.codigo },
+        dispositivoUuid: comando.dispositivoUuid,
+        operacionUuid,
+      });
       return resultado;
     });
   }
@@ -196,13 +224,18 @@ export function crearServicioOperacion(
         if (!conflicto)
           throw new ErrorApi(404, 'NO_ENCONTRADO', 'No se encontró la operación rechazada.');
         if (conflicto.resolucion) return conflicto;
+        const anterior = structuredClone(conflicto);
         conflicto.resolucion = {
           motivo: motivoOperativo(motivo),
           autorUuid: actual.id,
           momento: reloj(),
         };
         await tx.guardarResolucion(conflicto);
-        auditar(tx.estado, actual, 'RESOLVER_OPERACION', uuid);
+        auditar(tx.estado, actual, 'RESOLVER_OPERACION', uuid, {
+          entidad: 'conflictos',
+          anterior,
+          posterior: conflicto,
+        });
         return conflicto;
       });
     },

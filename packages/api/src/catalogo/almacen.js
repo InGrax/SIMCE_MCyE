@@ -54,7 +54,11 @@ export function crearAlmacenCatalogo(almacen, db) {
           else await tabla.insert(fila);
         } else if (anterior) catalogo[tipo][catalogo[tipo].indexOf(anterior)] = fila;
         else catalogo[tipo].push(fila);
-        auditar(estado, usuario, accion, fila.uuid);
+        auditar(estado, usuario, accion, fila.uuid, {
+          entidad: tipo,
+          anterior: anterior ?? null,
+          posterior: fila,
+        });
         return fila;
       });
     },
