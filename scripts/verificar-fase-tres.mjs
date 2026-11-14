@@ -61,7 +61,8 @@ const usuario = {
   debeCambiar: false,
   hash: await hashClave(clave),
 };
-await almacen.cambiar((s) => s.usuarios.push(usuario));
+const otraCuenta = { ...usuario, id: randomUUID(), correo: 'otra-cuenta@example.test' };
+await almacen.cambiar((s) => s.usuarios.push(usuario, otraCuenta));
 const catalogo = crearAlmacenCatalogo(almacen);
 const guardar = (tipo, fila) =>
   catalogo.guardar(usuario, () => ({ tipo, fila, accion: 'DATOS_SINTETICOS' }));
@@ -226,7 +227,27 @@ try {
   const provisional = await descargar('Descargar PDF provisional');
   assert.match(provisional.nombre, /^PROV-.+\.pdf$/);
   assert.equal((await operacion.datos()).remisiones.length, 0);
+  // SEC-19: la cola conserva su autor al salir y cambiar de cuenta en el mismo navegador.
+  await pagina.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await pagina.getByRole('button', { name: 'Iniciar sesión' }).waitFor();
   await contexto.setOffline(false);
+  const entrar = async (correo) => {
+    await pagina.getByLabel('Correo', { exact: true }).fill(correo);
+    await pagina.getByLabel('Contraseña', { exact: true }).fill(clave);
+    await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await pagina
+      .getByRole('navigation', { name: 'Navegación del panel' })
+      .getByRole('button', { name: 'Operación', exact: true })
+      .click();
+  };
+  await entrar(otraCuenta.correo);
+  await pagina.getByText(/Con conexión · 0 pendientes/).waitFor();
+  assert.equal(await pagina.getByRole('button', { name: /Destino sintético.*PROV-/ }).count(), 0);
+  assert.equal((await operacion.datos()).remisiones.length, 0);
+  await pagina.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await entrar(usuario.correo);
+  await pagina.getByText(/Con conexión · 0 pendientes/).waitFor({ timeout: 35_000 });
+  await listado.getByRole('button', { name: /Destino sintético/ }).click();
   await detalle.getByText(/^REM-\d{4}-\d+$/).waitFor({ timeout: 35_000 });
   await pagina.getByText(/Con conexión · 0 pendientes/).waitFor();
   assert.match((await descargar('Descargar PDF definitivo')).nombre, /^REM-\d{4}-\d+\.pdf$/);
@@ -239,6 +260,7 @@ try {
   assert.equal(columnaLista.y, columnaDetalle.y);
   const estado = await operacion.datos();
   assert.equal(estado.remisiones.length, 1);
+  assert.equal(estado.remisiones[0].autorUuid, usuario.id);
   assert.equal(estado.remisiones[0].renglones[0].gramos, 470);
   assert.equal(estado.movimientos.filter((m) => m.tipo === 'SALIDA').length, 2);
   assert.equal(

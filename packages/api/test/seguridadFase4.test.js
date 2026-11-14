@@ -12,6 +12,7 @@ import { crearAutenticacion, hashClave } from '../src/cms/autenticacion.js';
 import { crearRutasCms } from '../src/cms/rutas.js';
 import { crearAlmacenOperacion } from '../src/operacion/almacen.js';
 import { crearServicioOperacion } from '../src/operacion/servicio.js';
+import { crearAccesoPrivado } from '../src/talleres/accesoPrivado.js';
 
 const origen = 'https://panel.example.test';
 const clave = randomBytes(24).toString('hex');
@@ -192,5 +193,111 @@ describe('seguridad de Fase 4', () => {
     expect(r.body).toEqual({ error: 'ERROR_INTERNO', mensaje: 'Ocurrió un error no controlado.' });
     expect(r.text).not.toMatch(/stack|credenciales|servidor/);
     expect(console.error).toHaveBeenCalledWith('ERROR_INTERNO', 'Error');
+  });
+
+  it('SEC-06: ignora parámetros que intentan publicar borradores', async () => {
+    const privada = 'Borrador privado de seguridad';
+    await api('editor', 'post', '/cms/entradas')
+      .send({ tipo: 'aviso', datos: { nombre: privada } })
+      .expect(201);
+    for (const consulta of [
+      'estado=borrador',
+      'publicado=false',
+      'estado=*&incluirPrivados=true',
+    ]) {
+      const r = await request(app).get(`/api/v1/publico/contenido?${consulta}`).expect(200);
+      expect(r.text).not.toContain(privada);
+      expect(r.body).not.toHaveProperty('usuarios');
+    }
+  });
+
+  it('SEC-08: intercambiar claves y folios privados responde igual que un registro inexistente', async () => {
+    const accesos = [crearAccesoPrivado(), crearAccesoPrivado()];
+    const folios = ['INS-2026-00000001', 'INS-2026-00000002'];
+    await almacen.cambiar((s) => {
+      s.inscripciones.push(
+        ...folios.map((folio, i) => ({
+          folio,
+          accesoHash: accesos[i].accesoHash,
+          nombre: `Persona privada ${i}`,
+        })),
+      );
+    });
+    const consultar = (folio, acceso) =>
+      request(app)
+        .post('/api/v1/publico/inscripciones/consultar')
+        .set('Origin', origen)
+        .send({ folio, acceso });
+    const ajena = await consultar(folios[0], accesos[1].acceso).expect(404);
+    const inexistente = await consultar('INS-2026-99999999', accesos[1].acceso).expect(404);
+    expect(ajena.body).toEqual(inexistente.body);
+    expect(ajena.text).not.toContain('Persona privada');
+  });
+
+  it('SEC-13: rechaza ejecutables con tipo de imagen sin registrar medios', async () => {
+    const antes = await almacen.leer();
+    for (const contenido of [
+      'MZ ejecutable sintético',
+      '<svg onload="alert(1)"></svg>',
+      '<?php echo 1; ?>',
+    ]) {
+      await api('editor', 'post', '/cms/medios')
+        .set('Content-Type', 'image/png')
+        .set('X-Imagen-Alt', 'Prueba')
+        .send(Buffer.from(contenido))
+        .expect(422);
+    }
+    expect((await almacen.leer()).medios).toEqual(antes.medios);
+  });
+
+  it('SEC-14: limita del sexto al décimo intento y permite volver a entrar tras el plazo', async () => {
+    const inicio = Date.now();
+    for (let intento = 1; intento <= 10; intento++) {
+      const r = await request(app)
+        .post('/api/v1/auth/login')
+        .set('Origin', origen)
+        .send({ correo: 'admin@example.test', clave: 'incorrecta' })
+        .expect(intento <= 5 ? 401 : 429);
+      expect(r.body.error).toBe(intento <= 5 ? 'CREDENCIALES_INVALIDAS' : 'LIMITE_TASA');
+    }
+    vi.spyOn(Date, 'now').mockReturnValue(inicio + 16 * 60_000);
+    await request(app)
+      .post('/api/v1/auth/login')
+      .set('Origin', origen)
+      .send({ correo: 'admin@example.test', clave })
+      .expect(200);
+  });
+
+  it('SEC-18: excluye personas y accesos privados de todas las páginas de réplica', async () => {
+    const marca = 'dato-personal-sintetico@example.test';
+    await almacen.cambiar((s) => {
+      s.inscripciones.push({ correo: marca, accesoHash: 'hash-privado-sintetico' });
+      s.intereses.push({ correo: marca, mensaje: 'Mensaje privado sintético' });
+      s.operacion = {
+        registros: { lotes: [], movimientos: [], remisiones: [], documentos: [] },
+        recibos: {},
+        conflictos: {},
+        series: {},
+        eventos: Array.from({ length: 105 }, (_, i) => ({ cursor: i + 1, cambios: [] })),
+      };
+    });
+    let cursor = 0;
+    let paginas = 0;
+    let mas;
+    do {
+      const r = await api('operador', 'get', `/sync/pull?cursor=${cursor}`).expect(200);
+      expect(r.text).not.toMatch(
+        /dato-personal-sintetico|hash-privado-sintetico|Mensaje privado sintético/,
+      );
+      expect(r.body).not.toHaveProperty('inscripciones');
+      expect(r.body).not.toHaveProperty('intereses');
+      expect(r.body.cursor).toBeGreaterThan(cursor);
+      cursor = r.body.cursor;
+      mas = r.body.mas;
+      paginas++;
+      expect(paginas).toBeLessThanOrEqual(2);
+    } while (mas);
+    expect(cursor).toBe(105);
+    expect(paginas).toBe(2);
   });
 });

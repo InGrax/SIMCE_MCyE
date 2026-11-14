@@ -122,7 +122,7 @@ describe.each(modos)('operación persistente en %s', (modo) => {
       secreto: randomBytes(32).toString('hex'),
       origenes: [origen],
     });
-    const rutas = crearRutasCms({ almacen, auth, operacion: servicio });
+    const rutas = crearRutasCms({ almacen, auth, catalogo, operacion: servicio });
     app = crearAplicacion({ cms: { rutas, auth, carpetaPortal: carpeta, carpetaPanel: carpeta } });
     for (const usuario of [admin, operador]) {
       const login = await peticion('post', '/auth/login')
@@ -138,6 +138,29 @@ describe.each(modos)('operación persistente en %s', (modo) => {
       await rm(join(carpeta, 'estado.json'), { force: true });
       await rmdir(carpeta);
     }
+  });
+
+  it('SEC-09: trata entradas SQL como datos y conserva catálogo, registros y esquema', async () => {
+    const antes = await servicio.datos();
+    const tablas = db ? (await db.raw('SHOW TABLES'))[0] : null;
+    for (const entrada of ["' OR 1=1 --", "'; DROP TABLE operacion_registros; --"]) {
+      const productos = await peticion(
+        'get',
+        `/productos?q=${encodeURIComponent(entrada)}`,
+        admin,
+      ).expect(200);
+      expect(productos.body.productos.map((p) => p.uuid)).toContain(productoUuid);
+      await peticion('get', `/remisiones?destino=${encodeURIComponent(entrada)}`, admin).expect(
+        422,
+      );
+      const escaneo = await peticion('post', '/escaneos/decodificar', admin)
+        .send({ codigo: entrada, soloIdentificar: true })
+        .expect(422);
+      expect(escaneo.body.error).toBe('CODIGO_INVALIDO');
+      expect(escaneo.text).not.toMatch(/SQL syntax|ER_PARSE|stack/);
+    }
+    expect(await servicio.datos()).toEqual(antes);
+    if (db) expect((await db.raw('SHOW TABLES'))[0]).toEqual(tablas);
   });
 
   it('aplica lotes, ajustes y compensaciones una sola vez y conserva el conflicto', async () => {
