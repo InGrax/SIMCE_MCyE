@@ -14,6 +14,14 @@ La especificación `docs/Especificacion_SIMCE_MCyE_v0.2.docx`, §15.1, exige com
 - `npm audit --json` reportó 0 vulnerabilidades altas, 0 críticas, 9 moderadas y 2 bajas. La salida completa devuelve código 1 por los hallazgos restantes; no equivale a una auditoría sin observaciones. La revisión de actualizaciones queda pendiente, sin aplicar cambios mayores automáticos.
 - `npm run test:coverage --workspace @simce/dominio` ejecutó sus 14 pruebas correctamente, pero **falló los umbrales de cobertura**: 27,29 % de líneas, 26,40 % de sentencias, 32,53 % de funciones y 13,76 % de ramas. Los mínimos son 90/90/90/80 %. La lógica operativa incorporada en Fase 3 necesita pruebas propias de dominio; las pruebas de integración de API no se suman a esta medición. Es un impedimento para cerrar la fase, no una aprobación de cobertura. El informe local queda en `packages/dominio/coverage/`, excluido de Git.
 
+## Pruebas del dominio del 14 de noviembre de 2026
+
+Se añadieron 40 casos, con un total de 54 pruebas del dominio aprobadas en Node.js 24.22.1. Cubren producción y corrección de lotes, apertura, ajustes de ambos signos, mermas, devoluciones, captura manual y escaneada, precios históricos, cierre y cancelación con reversiones, permisos, versiones obsoletas y aplicación de la réplica. Los PDF provisionales y definitivos se generan con jsPDF y se verifican sus tres páginas, los 120 renglones, las cantidades, los folios y la igualdad del archivo al repetir la generación.
+
+`npm run test:coverage --workspace @simce/dominio` aprobó todos los umbrales existentes. La cobertura alcanzó 99,74 % de líneas (391/392), 99,53 % de sentencias, 98,79 % de funciones y 97,46 % de ramas. Queda resuelta la brecha de cobertura detectada el 11 de noviembre. El informe reproducible permanece en `packages/dominio/coverage/`.
+
+La verificación general aprobó 165 pruebas, análisis estático, formato y revisión del repositorio. Las cinco pruebas condicionadas a MySQL quedaron omitidas. La compilación de API, panel y portal pasó. Los cambios se prepararon en `feature/fase-4-cobertura` para integrarlos en la rama de fase.
+
 ## Secuencia de trabajo
 
 | Bloque                           | Trabajo y evidencia de salida                                                                                                                                         | Estado                  |
@@ -24,7 +32,7 @@ La especificación `docs/Especificacion_SIMCE_MCyE_v0.2.docx`, §15.1, exige com
 | 4.4 Documentación y capacitación | Manual de usuario, guía rápida de captura, manual de operación/incidentes, guion de capacitación, acta UAT e informe final con evidencias verificadas.                | Pendiente               |
 | 4.5 Staging, UAT y producción    | Resolver alojamiento, TLS, correo, cuentas y permisos de base, monitoreo y respaldos; ejecutar carga, listas de entrega y jornada presencial contra papel.            | Pendiente institucional |
 
-En carga se exige p95 menor a 500 ms en lecturas y 800 ms en escrituras (RNF-01); una prueba local sin ese volumen ni infraestructura no acredita el requisito. La cobertura exigida del dominio se controla en `packages/dominio/vitest.config.js`. El siguiente trabajo de QA debe ampliar casos de inventario, comandos, remisiones y documentos hasta cumplir esos umbrales, sin reducirlos.
+En carga se exige p95 menor a 500 ms en lecturas y 800 ms en escrituras (RNF-01); una prueba local sin ese volumen ni infraestructura no acredita el requisito. La cobertura exigida del dominio se controla en `packages/dominio/vitest.config.js` y cumple los umbrales desde la verificación del 14 de noviembre. Continúan pendientes la matriz completa de seguridad, MySQL y los demás bloques de esta fase.
 
 ## Dependencias y criterio de cierre
 
