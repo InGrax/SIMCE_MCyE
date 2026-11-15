@@ -280,12 +280,12 @@ export function crearRutasCatalogo({ auth, catalogo, perfil = perfilOperativoIni
     );
     res.json({ ...producto, unidad: 'kg' });
   });
-  router.get('/productos/:uuid/precios', async (req, res) => {
+  router.get('/productos/:uuid/precios', auth.permitir(operan), async (req, res) => {
     const estado = await catalogo.leer();
     buscarPorUuid(estado.productos, req.params.uuid);
     res.json(preciosProducto(estado, req.params.uuid));
   });
-  router.get('/productos/:uuid/precios/:precioUuid', async (req, res) => {
+  router.get('/productos/:uuid/precios/:precioUuid', auth.permitir(operan), async (req, res) => {
     const estado = await catalogo.leer();
     const precio = preciosProducto(estado, req.params.uuid).find(
       (p) => p.uuid === req.params.precioUuid,

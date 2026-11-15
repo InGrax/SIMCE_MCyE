@@ -15,6 +15,20 @@ it('migra IndexedDB, guarda operaciones y PDF en conjunto y aísla cuentas', asy
   });
   await anterior.operaciones.add({ operacionUuid: 'demo', estadoCola: 'PENDIENTE' });
   anterior.close();
+  const fallida = crearBaseDatosLocal(nombre);
+  fallida.version(2).upgrade(async (tx) => {
+    await tx.table('operaciones').update('demo', { estadoCola: 'APLICADA' });
+    throw new Error('Fallo de migración simulado');
+  });
+  await expect(fallida.open()).rejects.toThrow('Fallo de migración simulado');
+  fallida.close();
+  const recuperable = new Dexie(nombre);
+  await recuperable.open();
+  expect(recuperable.verno).toBe(1);
+  expect(await recuperable.table('operaciones').get('demo')).toMatchObject({
+    estadoCola: 'PENDIENTE',
+  });
+  recuperable.close();
   const base = crearBaseDatosLocal(nombre);
   try {
     const repositorio = crearOperacionLocal(base);
@@ -78,6 +92,15 @@ it('migra IndexedDB, guarda operaciones y PDF en conjunto y aísla cuentas', asy
       },
       { agregadoId, versionBase: 1 },
     );
+    const antesDelCierre = await repositorio.modelo(usuario);
+    const fallarPersistencia = () => {
+      throw new DOMException('Espacio agotado simulado', 'QuotaExceededError');
+    };
+    base.colaOperativa.hook('creating', fallarPersistencia);
+    await expect(cerrar()).rejects.toThrow('Espacio agotado simulado');
+    base.colaOperativa.hook('creating').unsubscribe(fallarPersistencia);
+    expect(await repositorio.modelo(usuario)).toEqual(antesDelCierre);
+    expect(await repositorio.obtenerPdf(usuario, documentoUuid)).toBeUndefined();
     await cerrar();
     base.close();
     await base.open();

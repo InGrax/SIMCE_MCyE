@@ -5,6 +5,7 @@ import {
   comprobarVersion,
   enteroOperativo,
   fechaOperativa,
+  hoyOperativo,
   motivoOperativo,
   rolesResponsables,
   textoOperativo,
@@ -58,6 +59,13 @@ function guardarLote(estado, comando, contexto) {
   const productoUuid = anterior?.productoUuid ?? payload.productoUuid;
   buscarOperativo(estado.catalogo.productos, productoUuid, 'El producto', { activo: crear });
   const fecha = anterior?.fecha ?? fechaOperativa(payload.fecha);
+  exigir(
+    crear ||
+      rolesResponsables.includes(contexto.usuario.rol) ||
+      fecha === hoyOperativo(new Date(contexto.momento)),
+    'SIN_PERMISO',
+    'Solo responsable y administración pueden corregir lotes de otro día.',
+  );
   const caducidad = fechaOperativa(payload.caducidad);
   exigir(
     caducidad >= fecha,

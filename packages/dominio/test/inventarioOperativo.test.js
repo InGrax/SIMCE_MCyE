@@ -3,6 +3,32 @@ import { aplicarComandoOperativo, saldoPorProducto } from '../src/index.js';
 import { escenario } from './operacion.fixture.js';
 
 describe('kardex operativo', () => {
+  it('permite corrección al operador solo en la fecha de producción según el calendario de México', () => {
+    const s = escenario();
+    s.contexto.usuario.rol = 'operador';
+    const alta = s.ejecutar(s.comando('CREAR_LOTE', s.lote()));
+    // Aún es 14 de noviembre en México aunque UTC ya sea 15.
+    s.contexto.momento = '2026-11-15T05:59:59.000Z';
+    s.ejecutar(
+      s.comando('CORREGIR_LOTE', s.lote({ area: 'Corrección del día' }), {
+        agregadoId: alta.uuid,
+        versionBase: 1,
+      }),
+    );
+    s.contexto.momento = '2026-11-15T06:00:00.000Z';
+    const antes = structuredClone(s.estado);
+    const orden = s.comando(
+      'CORREGIR_LOTE',
+      s.lote({ fecha: '2026-11-15', area: 'Fuera de plazo' }),
+      { agregadoId: alta.uuid, versionBase: 2, ocurridaEn: '2026-11-14T18:00:00Z' },
+    );
+    expect(() => s.ejecutar(orden)).toThrowError(
+      expect.objectContaining({ codigo: 'SIN_PERMISO' }),
+    );
+    expect(s.estado).toEqual(antes);
+    s.contexto.usuario.rol = 'responsable';
+    expect(s.ejecutar(orden)).toMatchObject({ fecha: '2026-11-14', area: 'Fuera de plazo' });
+  });
   it('corrige un lote con compensaciones y conserva el saldo al corregir solo sus datos', () => {
     const s = escenario();
     const alta = s.ejecutar(s.comando('CREAR_LOTE', s.lote()));

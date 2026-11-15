@@ -165,7 +165,7 @@ describe.each(modos)('operación persistente en %s', (modo) => {
 
   it('aplica lotes, ajustes y compensaciones una sola vez y conserva el conflicto', async () => {
     await peticion('get', '/sync/pull').expect(401);
-    const datos = { productoUuid, fecha: '2026-10-01', motivo: 'Acta de recuento' };
+    const datos = { productoUuid, fecha: '2026-11-07', motivo: 'Acta de recuento' };
     const apertura = comando('ABRIR_EXISTENCIA', admin, { ...datos, gramos: 1000 });
     const alta = comando('CREAR_LOTE', operador, {
       ...datos,
@@ -206,7 +206,7 @@ describe.each(modos)('operación persistente en %s', (modo) => {
     const vetada = comando('AJUSTAR_EXISTENCIA', operador, ajuste.payload);
     expect((await enviar(operador, vetada))[0].codigo).toBe('SIN_PERMISO');
     expect((await enviar(admin, vetada))[0].codigo).toBe('SIN_PERMISO');
-    const { body } = await peticion('get', '/operacion/inventario?fecha=2026-10-01', admin).expect(
+    const { body } = await peticion('get', '/operacion/inventario?fecha=2026-11-07', admin).expect(
       200,
     );
     expect(body.existencias.find((r) => r.productoUuid === productoUuid).gramos).toBe(2000);
