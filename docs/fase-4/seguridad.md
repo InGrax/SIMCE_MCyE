@@ -1,38 +1,29 @@
-# Cobertura inicial de seguridad
+# Seguridad de la fase 4
 
-Actualización del 14 de noviembre: se ejecutaron casos adicionales de SEC-06, SEC-08, SEC-09, SEC-13, SEC-14, SEC-18 y SEC-19, incluidos MySQL y navegador. Los resultados y el defecto CP-32 se detallan en [pruebas-locales.md](pruebas-locales.md). La tabla siguiente conserva la evaluación inicial del 11 de noviembre.
+La matriz local cubre las rutas HTTP disponibles según §3.2 de la especificación v0.2. Las pruebas comparan el estado persistido antes y después de las escrituras denegadas. El procedimiento y las excepciones de alcance están en [matriz-local.md](matriz-local.md).
 
-Revisión del 11 de noviembre de 2026 contra §12.3 de la especificación v0.2. Las rutas de pruebas se refieren a `packages/api/test/`, salvo indicación distinta. «Parcial» identifica una evidencia existente que no demuestra todavía todo el caso normativo.
+| Caso   | Evidencia local                                                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-01 | `matrizPermisos.test.js` deniega al editor remisiones, existencias, réplica e histórico de precios.                                                   |
+| SEC-02 | `cms.test.js` y la matriz deniegan publicación al editor y prueban la publicación con el rol autorizado.                                              |
+| SEC-03 | La matriz y `operacion.test.js` deniegan la cancelación de una remisión cerrada al operador.                                                          |
+| SEC-04 | `talleres.test.js` y la matriz protegen listas, CSV y PDF de inscritos.                                                                               |
+| SEC-05 | La matriz deniega al operador tanto registrar precios por HTTP como ajustar existencias por sincronización.                                           |
+| SEC-06 | `seguridadFase4.test.js` manipula el parámetro de estado público y comprueba que el borrador sigue privado.                                           |
+| SEC-07 | `usuarios.test.js` prueba altas, cambio de rol y revocación como administrador y sus rechazos para los demás roles.                                   |
+| SEC-08 | `seguridadFase4.test.js` intercambia folios y claves de recursos privados y compara los errores.                                                      |
+| SEC-09 | `operacion.test.js` envía SQL al filtro de auditoría, destino y escaneo y compara registros y esquema MySQL. El parámetro `q` de productos se ignora. |
+| SEC-10 | `cms.test.js` verifica que reutilizar un refresco rotado revoca su familia.                                                                           |
+| SEC-11 | `seguridadFase4.test.js` rechaza un JWT vencido con familia vigente.                                                                                  |
+| SEC-12 | La matriz verifica CORS y origen en escrituras. Las pruebas de autenticación recorren ingreso, refresco, recuperación y salida.                       |
+| SEC-13 | `cms.test.js` y `seguridadFase4.test.js` rechazan SVG ejecutable y binarios disfrazados de imagen.                                                    |
+| SEC-14 | `seguridadFase4.test.js` envía diez intentos fallidos y verifica bloqueo desde el sexto y vencimiento del límite.                                     |
+| SEC-15 | `seguridadFase4.test.js` comprueba que el error 500 de producción omite traza y detalles internos.                                                    |
+| SEC-16 | La matriz prueba eliminación de contenido por editor y ajuste por operador sin efectos operativos.                                                    |
+| SEC-17 | La matriz y las pruebas CMS/talleres verifican saneamiento HTML, protocolos, atributos, fórmulas CSV y tipos reales de imagen.                        |
+| SEC-18 | `seguridadFase4.test.js` siembra datos privados y comprueba que se excluyen de todas las páginas de la réplica probada.                               |
+| SEC-19 | `verificar-fase-tres.mjs` cambia de cuenta en el navegador con pendientes y confirma el aislamiento y el autor original al sincronizar.               |
 
-| Caso   | Evidencia localizada                                                            | Estado y trabajo restante                                                                                                   |
-| ------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| SEC-01 | `seguridadFase4.test.js`: editor sin remisiones, inventario ni réplica          | Cubierto en rutas probadas                                                                                                  |
-| SEC-02 | `cms.test.js`, `seguridadFase4.test.js`: publicación reservada                  | Cubierto en rutas probadas                                                                                                  |
-| SEC-03 | `operacion.test.js`: cancelación por operador rechazada                         | Revisar matriz completa y ausencia de efectos por cada comando                                                              |
-| SEC-04 | `talleres.test.js`, `seguridadFase4.test.js`: listas y CSV/PDF privados         | Cubierto en rutas probadas                                                                                                  |
-| SEC-05 | `catalogo.test.js`, `operacion.test.js`, `seguridadFase4.test.js`               | Precios por HTTP y ajustes por sync; completar trazabilidad por acción                                                      |
-| SEC-06 | `cms.test.js`: borradores privados y versión publicada independiente            | Parcial: añadir manipulación explícita de parámetros de estado                                                              |
-| SEC-07 | Solo existe alta por `packages/api/scripts/crear-usuario.js`                    | Pendiente: gestión administrativa RF-10.2 y prueba de denegación al responsable; un 404 de ruta ausente no acredita el caso |
-| SEC-08 | `talleres.test.js`: acceso privado exige folio y clave correctos                | Parcial: cubrir intercambio de identificadores entre recursos y respuestas indistinguibles                                  |
-| SEC-09 | Integración MySQL existente                                                     | Pendiente: entradas SQL como literales en búsqueda y escaneo, con comprobación de estado de base                            |
-| SEC-10 | `cms.test.js`: reutilización del refresco revoca la familia                     | Cubierto                                                                                                                    |
-| SEC-11 | `seguridadFase4.test.js`: JWT firmado vencido con familia activa                | Cubierto                                                                                                                    |
-| SEC-12 | `cms.test.js`, `recuperacion.test.js`, `seguridadFase4.test.js`                 | Origen rechazado en login, recuperación, refresco y salida; ampliar matriz de escrituras                                    |
-| SEC-13 | `cms.test.js`: SVG ejecutable y validación real de imagen                       | Parcial: ampliar corpus de archivos disfrazados                                                                             |
-| SEC-14 | `cms.test.js`: sexto intento bloqueado                                          | Parcial: extender a diez intentos y verificar vencimiento del límite                                                        |
-| SEC-15 | `seguridadFase4.test.js`: error de infraestructura en producción                | Cubierto para el manejador central; sin mensaje privado ni traza                                                            |
-| SEC-16 | `cms.test.js`, `operacion.test.js`, `seguridadFase4.test.js`                    | Parcial: completar combinaciones prohibidas; verificar registros además del código de rechazo                               |
-| SEC-17 | `cms.test.js`, `talleres.test.js`: HTML, imagen y CSV                           | Parcial: completar corpus de protocolos/atributos ejecutables y fórmulas                                                    |
-| SEC-18 | Réplica operativa implementada por separado                                     | Pendiente: sembrar datos personales sintéticos y demostrar su ausencia en todas las páginas de réplica                      |
-| SEC-19 | `packages/panel/test/operacionLocal.test.js`: aislamiento de cuentas y respaldo | Parcial: recorrido de navegador con cambio de cuenta, salida y pendientes                                                   |
+Una petición sin sesión devuelve HTTP 401 y una ruta prohibida devuelve 403. Para un comando prohibido dentro de un lote autorizado de sincronización, el contrato devuelve HTTP 207 y el resultado individual `RECHAZADA/SIN_PERMISO`. Se conserva la evidencia del rechazo sin movimientos ni cambios de folio.
 
-`seguridadFase4.test.js` también comprueba que el rol vigente prevalece sobre el JWT al reenviar la cola (parte de CP-27), que una cuenta desactivada pierde acceso y que un operador no puede atribuir comandos a otra cuenta. En `sync/push`, los rechazos por operación se devuelven en una respuesta HTTP 207 con `estado: RECHAZADA` y `codigo: SIN_PERMISO`; el rechazo de acceso al lote devuelve HTTP 403. La evidencia debe distinguir ambos contratos.
-
-## Brechas identificadas para el siguiente bloque
-
-- **RF-10.2 y §10.1:** completar administración de cuentas y revocación desde el panel. El script de alta no ofrece edición, asignación posterior de rol o desactivación.
-- **RF-10.6:** `/cms/auditoria` entrega los últimos 200 eventos sin filtros por usuario, entidad ni fechas. Incorporar consulta filtrada con límites y pruebas de permisos.
-- **RF-10.5:** revisar el detalle de auditoría de todas las escrituras frente a los campos exigidos (anterior/posterior, momento y origen). No basta con que exista un evento de acción.
-- **§10.5 y Anexo C:** ejecutar revisión completa de secretos e historial, privilegios de base separados, TLS/HSTS, respaldo restaurado, cuentas definitivas, aviso y configuración en el alojamiento real. Los controles locales no acreditan la configuración institucional.
-
-No se marca la suite de seguridad completa hasta enlazar cada combinación prohibida de §3.2 con una prueba ejecutada y resolver las brechas anteriores.
+La [administración de usuarios y la auditoría](usuarios-auditoria.md) cuentan con pruebas de API, MySQL y navegador. El alojamiento institucional debe acreditar la separación de permisos de base y sistema operativo, TLS/HSTS, cuentas definitivas, monitoreo, programación de respaldos y configuración de producción según §10.5 y Anexo C. El [informe de pruebas locales](pruebas-locales.md) identifica el entorno y los resultados de las comprobaciones ejecutadas.

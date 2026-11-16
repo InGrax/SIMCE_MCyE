@@ -20,4 +20,4 @@ Si no se dispone de evidencia completa posterior al respaldo, la operación debe
 
 ## Evidencia reproducible
 
-`node scripts/verificar-folios-restaurados.mjs` comprueba bloqueo, integridad del cifrado, conservación exacta de documentos y recibos y avance del folio. Se incluye en la verificación general. `npm run check:mysql-local` repite el caso con respaldo cifrado y restauración real MySQL, incluyendo una emisión posterior al respaldo. `recuperacionOperativa.test.js` comprueba incompatibilidades, ausencia de efectos parciales, persistencia del bloqueo y recorrido de la CLI.
+`node scripts/verificar-folios-restaurados.mjs` comprueba bloqueo, integridad del cifrado, conservación exacta de documentos y recibos y avance del folio. Se incluye en la verificación general. `npm run check:mysql-local` repite el caso con respaldo cifrado y restauración real MySQL. Usa una copia anterior a la migración de auditoría, verifica que conserva la bitácora y concilia una emisión posterior al respaldo. `recuperacionOperativa.test.js` comprueba incompatibilidades, ausencia de efectos parciales, persistencia del bloqueo y recorrido de la CLI.

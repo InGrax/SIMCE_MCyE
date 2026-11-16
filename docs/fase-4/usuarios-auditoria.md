@@ -6,6 +6,8 @@ Toda edición invalida las sesiones y enlaces de recuperación anteriores. La re
 
 La **Bitácora**, disponible para responsable y administrador, permite filtrar por ID de usuario, entidad, ID del recurso y fechas inclusivas en UTC. Se consultan páginas de hasta 200 eventos; el panel usa 100. Las entidades incluyen `usuarios`, `sesiones`, `recuperaciones`, `entradas`, `inscripciones`, `intereses`, `consultasTalleres`, `productos`, `precios`, `remisiones`, `movimientos` y `configuracion`.
 
+En MySQL la migración de la fase 4 traslada la bitácora a `auditoria_eventos` y conserva el orden y el contenido del historial. Los filtros se aplican antes de paginar. La exportación y la conciliación de un corte operativo conservan el historial completo.
+
 Las escrituras guardan valores anteriores y posteriores, autor, momento y origen. Los comandos operativos incluyen dispositivo e identificador de operación. En la captura por renglón se conserva el renglón afectado y la cabecera para evitar repetir todo el documento por cada captura. Las escrituras que afectan varios registros conservan todos los cambios. Las repeticiones idempotentes no duplican eventos.
 
 Los valores de auditoría excluyen secretos y los datos de contacto y mensajes privados de participantes/solicitantes; esos datos permanecen en su registro autorizado original. La bitácora conserva sus identificadores, transiciones, consentimiento y estado. No se reconstruyen detalles inexistentes de eventos históricos.
