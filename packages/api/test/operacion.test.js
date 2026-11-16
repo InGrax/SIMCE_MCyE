@@ -153,6 +153,12 @@ describe.each(modos)('operación persistente en %s', (modo) => {
       await peticion('get', `/remisiones?destino=${encodeURIComponent(entrada)}`, admin).expect(
         422,
       );
+      const auditoria = await peticion(
+        'get',
+        `/cms/auditoria?recurso=${encodeURIComponent(entrada)}`,
+        admin,
+      ).expect(200);
+      expect(auditoria.body).toEqual([]);
       const escaneo = await peticion('post', '/escaneos/decodificar', admin)
         .send({ codigo: entrada, soloIdentificar: true })
         .expect(422);
@@ -304,6 +310,23 @@ describe.each(modos)('operación persistente en %s', (modo) => {
       [435, 8700, precioNuevoUuid],
     ]);
     expect((await enviar(operador, cerrar))[0]).toEqual({ ...cierre, repetida: true });
+    const edicionSinRed = comando(
+      'EDITAR_REMISION',
+      operador,
+      { ...crear.payload, folioPapel: 'No debe sustituir el cierre' },
+      { agregadoId: crear.agregadoId, versionBase: 3, ocurridaEn: '2099-12-31T18:00:00.000Z' },
+    );
+    expect((await enviar(operador, edicionSinRed))[0]).toMatchObject({
+      estado: 'CONFLICTO',
+      codigo: 'CONFLICTO_SINCRONIZACION',
+    });
+    const { body: conflictos } = await peticion('get', '/operacion/conflictos', operador).expect(
+      200,
+    );
+    expect(conflictos.find((c) => c.uuid === edicionSinRed.operacionUuid)).toMatchObject({
+      comando: edicionSinRed,
+      servidor: remision,
+    });
     expect(
       (
         await enviar(
@@ -367,6 +390,21 @@ describe.each(modos)('operación persistente en %s', (modo) => {
     ).expect(200);
     expect(csv.text).toContain(remision.folioFinal);
     expect(csv.text).toContain('Devolución completa');
+    await peticion('patch', `/catalogos-operativos/destinos/${destinoUuid}`, admin)
+      .send({ nombre: 'Destino renombrado', activo: true, version: 1 })
+      .expect(200);
+    await peticion('post', `/productos/${productoUuid}/precios`, admin)
+      .send({
+        precio_kg_centavos: 25000,
+        vigente_desde: '2025-12-30',
+        revision_documentos: true,
+        motivo: 'Precio retroactivo para comprobar reimpresión',
+      })
+      .expect(201);
+    expect((await descargar(remision.definitivoUuid)).body).toEqual(pdf.body);
+    const reimpresa = (await servicio.datos()).remisiones.find((r) => r.uuid === remision.uuid);
+    expect(reimpresa.renglones).toEqual(remision.renglones);
+    expect(reimpresa.folioFinal).toBe(remision.folioFinal);
     await peticion('get', '/reportes/existencias?hasta=2025-12-31&formato=pdf', admin)
       .expect(200)
       .expect('Content-Type', /application\/pdf/);

@@ -136,34 +136,41 @@ try {
       process.env.MYSQL_BIN_DIR ??
       (process.platform === 'win32' ? dirname(ejecutable) : '/usr/bin'),
   };
-  await ejecutar(
-    process.execPath,
-    [
-      resolve(raiz, 'node_modules/vitest/vitest.mjs'),
-      'run',
-      'test/mysql.test.js',
-      'test/cmsMysql.test.js',
-      'test/catalogo.test.js',
-      'test/operacion.test.js',
-      'test/usuarios.test.js',
-      'test/auditoria.test.js',
-      '--no-file-parallelism',
-    ],
-    resolve(raiz, 'packages/api'),
-    env,
-  );
-  if (!process.argv.includes('--solo-integracion'))
-    await ejecutar(process.execPath, ['scripts/verificar-respaldo-local.mjs'], raiz, env);
-  const evidencias = resolve(raiz, 'artifacts/fase-1');
+  const carga = process.argv.includes('--carga');
+  if (carga) await ejecutar(process.execPath, ['scripts/verificar-carga-local.mjs'], raiz, env);
+  else {
+    await ejecutar(
+      process.execPath,
+      [
+        resolve(raiz, 'node_modules/vitest/vitest.mjs'),
+        'run',
+        'test/mysql.test.js',
+        'test/cmsMysql.test.js',
+        'test/catalogo.test.js',
+        'test/operacion.test.js',
+        'test/operacionCache.test.js',
+        'test/auditoriaMigracion.test.js',
+        'test/usuarios.test.js',
+        'test/auditoria.test.js',
+        '--no-file-parallelism',
+      ],
+      resolve(raiz, 'packages/api'),
+      env,
+    );
+    if (!process.argv.includes('--solo-integracion'))
+      await ejecutar(process.execPath, ['scripts/verificar-respaldo-local.mjs'], raiz, env);
+  }
+  const evidencias = resolve(raiz, carga ? 'artifacts/fase-4' : 'artifacts/fase-1');
   await mkdir(evidencias, { recursive: true });
   await writeFile(
-    join(evidencias, 'mysql-local.json'),
+    join(evidencias, carga ? 'mysql-carga.json' : 'mysql-local.json'),
     JSON.stringify(
       {
         version,
         instancia: 'Temporal aislada en loopback',
-        integracion: 'Aprobada',
-        respaldo: process.argv.includes('--solo-integracion') ? 'No ejecutado' : 'Aprobado',
+        integracion: carga ? 'No ejecutada en este recorrido' : 'Aprobada',
+        respaldo:
+          carga || process.argv.includes('--solo-integracion') ? 'No ejecutado' : 'Aprobado',
         fecha: new Date().toISOString(),
       },
       null,

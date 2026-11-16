@@ -168,16 +168,25 @@ try {
   await pagina.getByRole('combobox', { name: 'Producto del lote' }).selectOption(producto.uuid);
   await pagina.getByLabel('Área', { exact: true }).fill('Prueba local');
   await pagina.getByLabel('Persona responsable').fill('Responsable de ensayo');
-  await pagina.getByLabel('Cantidad producida (kg)').fill('2.500');
+  await pagina.getByLabel('Cantidad producida (kg)').fill('0.500');
   await pagina.getByLabel('Caducidad', { exact: true }).fill('2099-12-31');
   await pagina.getByRole('button', { name: 'Registrar lote', exact: true }).click();
-  await pagina.getByText('Existencia 2.500 kg', { exact: true }).waitFor();
+  await pagina.getByText('Existencia 0.500 kg', { exact: true }).waitFor();
   await pagina.getByRole('button', { name: 'Remisiones', exact: true }).click();
   await pagina.getByRole('button', { name: 'Nueva remisión', exact: true }).click();
   await pagina.getByRole('combobox', { name: 'Destino del envío' }).selectOption(destino.uuid);
   await pagina.getByLabel('Folio de la hoja en papel (opcional)').fill('P-01');
   await pagina.getByRole('button', { name: 'Crear borrador' }).click();
   const ean = pagina.getByLabel('Código EAN-13', { exact: true });
+  await ean.fill('2000000086958');
+  await ean.press('Enter');
+  await pagina
+    .getByRole('alert')
+    .filter({ hasText: 'El código no identifica un producto' })
+    .waitFor();
+  await pagina.getByRole('button', { name: 'Captura manual', exact: true }).click();
+  assert.equal(await pagina.getByLabel('Código leído (opcional)').inputValue(), '2000000086958');
+  await pagina.getByRole('button', { name: 'Escáner', exact: true }).click();
   await ean.fill('2010101086955');
   await ean.press('Enter');
   await pagina.getByText(/Verifica el precio aplicado/).waitFor();
@@ -201,6 +210,7 @@ try {
   await pagina.getByLabel('Peso capturado (kg)').fill('0.530');
   await pagina.getByRole('button', { name: 'Agregar renglón', exact: true }).click();
   await pagina.getByText('Total de remisión 1.000 kg · $185.00 MXN').waitFor();
+  await pagina.getByText(/Existencia insuficiente al cierre.*0\.500 kg/).waitFor();
   await pagina.getByRole('button', { name: 'Cerrar remisión', exact: true }).click();
   await pagina.getByText(/Sin conexión · 5 pendientes/).waitFor();
   await pagina.getByRole('button', { name: 'Respaldo', exact: true }).click();
@@ -251,6 +261,8 @@ try {
   await detalle.getByText(/^REM-\d{4}-\d+$/).waitFor({ timeout: 35_000 });
   await pagina.getByText(/Con conexión · 0 pendientes/).waitFor();
   assert.match((await descargar('Descargar PDF definitivo')).nombre, /^REM-\d{4}-\d+\.pdf$/);
+  assert.equal(await detalle.getByRole('button', { name: 'Agregar renglón' }).count(), 0);
+  assert.equal(await detalle.getByRole('button', { name: 'Cerrar remisión' }).count(), 0);
   await pagina.setViewportSize({ width: 1366, height: 900 });
   const [columnaLista, columnaDetalle] = await Promise.all([
     listado.boundingBox(),
@@ -262,6 +274,7 @@ try {
   assert.equal(estado.remisiones.length, 1);
   assert.equal(estado.remisiones[0].autorUuid, usuario.id);
   assert.equal(estado.remisiones[0].renglones[0].gramos, 470);
+  assert.equal(estado.remisiones[0].faltantes[0].gramos, 500);
   assert.equal(estado.movimientos.filter((m) => m.tipo === 'SALIDA').length, 2);
   assert.equal(
     createHash('sha256').update(provisional.bytes).digest('hex'),
