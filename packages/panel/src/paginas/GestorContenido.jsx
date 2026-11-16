@@ -1166,7 +1166,13 @@ export function GestorContenido() {
                     onClick={() =>
                       ejecutar(async () => {
                         await consultarApi('/cms/regenerar', { metodo: 'POST' });
-                        await cargar();
+                        const actual = await cargar();
+                        if (entrada && !editado.current)
+                          seleccionar(
+                            actual.entradas.find((e) => e.id === entrada.id),
+                            tipo,
+                            espacio,
+                          );
                         cambiarMensaje('Portal regenerado.');
                       })
                     }

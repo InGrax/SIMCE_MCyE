@@ -49,13 +49,26 @@ const publicador = crearPublicador({
   moduloSsr: join(raiz, 'packages/portal/dist-ssr/entry-server.js'),
 });
 await publicador.publicar();
+let falloRegeneracion = false;
 const recuperacion = crearRecuperacion({
   almacen,
   origenPublico: origen,
   enviarCorreo: configurarCorreo(temporal, { NODE_ENV: 'test', CORREO_MODO: 'archivo' }),
   limpiarCookie: auth.limpiarCookie,
 });
-const rutas = crearRutasCms({ almacen, auth, publicador, carpetaMedios, recuperacion });
+const rutas = crearRutasCms({
+  almacen,
+  auth,
+  carpetaMedios,
+  recuperacion,
+  publicador: {
+    ...publicador,
+    async publicar() {
+      if (falloRegeneracion) throw new Error('Fallo de regeneración simulado para CP-31');
+      return publicador.publicar();
+    },
+  },
+});
 const app = crearAplicacion({
   cms: { auth, rutas, carpetaPortal, carpetaPanel: join(raiz, 'packages/panel/dist') },
 });
@@ -256,8 +269,14 @@ try {
   await sinJs.locator('.area-galeria summary').first().click();
   assert.ok((await sinJs.locator('.area-galeria[open] figure').count()) > 0);
   await sinJs.close();
+  const htmlPublicado = await (await fetch(`${origen}/`)).text();
+  falloRegeneracion = true;
   await pagina.getByRole('button', { name: 'Despublicar', exact: true }).click();
-  await pagina.getByRole('status').filter({ hasText: 'ya no aparece' }).waitFor();
+  await pagina.getByText(/El cambio quedó guardado, pero el portal no se actualizó/).waitFor();
+  assert.equal(await (await fetch(`${origen}/`)).text(), htmlPublicado);
+  falloRegeneracion = false;
+  await pagina.getByRole('button', { name: 'Regenerar portal', exact: true }).click();
+  await pagina.getByRole('status').filter({ hasText: 'Portal regenerado' }).waitFor();
   assert.ok(!(await (await fetch(`${origen}/`)).text()).includes(titulo));
   await seccion('Historial').click();
   assert.equal(await pagina.getByRole('button', { name: 'Publicar', exact: true }).count(), 0);
@@ -275,7 +294,7 @@ try {
     'Guardar borrador sin filtrarlo al visitante',
     'Vista previa privada',
     'Publicar y generar HTML legible sin JavaScript',
-    'Despublicar y retirar del HTML',
+    'CP-31: mantener el HTML previo si falla la despublicación y retirar el contenido al regenerar',
   );
   await pagina
     .getByRole('navigation', { name: 'Navegación del panel' })
