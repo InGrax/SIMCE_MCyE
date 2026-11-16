@@ -10,10 +10,35 @@ const inicial = () => ({
   series: {},
 });
 
-function sesionDatos(estado, trx, catalogo) {
+function sesionDatos(estado, trx, catalogo, cache) {
   const local = trx ? null : (estado.operacion ??= inicial());
+  let completos;
+  let pendiente;
+  let escrituraIniciada = false;
+  const cursorActual = async () =>
+    Number((await trx('operacion_eventos').max({ cursor: 'cursor' }).first())?.cursor ?? 0);
+  async function leerCompletos() {
+    if (completos) return completos;
+    const cursor = await cursorActual();
+    if (cache.valor?.cursor === cursor) completos = cache.valor.registros;
+    else {
+      completos = registrosVacios();
+      for (const fila of await trx('operacion_registros').select('tipo', 'documento'))
+        completos[fila.tipo].push(json(fila.documento));
+      if (escrituraIniciada) pendiente = { cursor, registros: completos };
+      else if (!cache.valor || cursor >= cache.valor.cursor)
+        cache.valor = { cursor, registros: completos };
+    }
+    return completos;
+  }
   return {
     estado,
+    confirmarCache() {
+      // Se publica únicamente después del commit. Cada transacción valida el cursor
+      // de MySQL para detectar escrituras efectuadas por otra instancia de la API.
+      if (pendiente && (!cache.valor || pendiente.cursor >= cache.valor.cursor))
+        cache.valor = pendiente;
+    },
     async catalogo() {
       const datos = await catalogo.leerEn(estado, trx);
       return {
@@ -35,9 +60,9 @@ function sesionDatos(estado, trx, catalogo) {
         salida[filtro.tipo] = local.registros[filtro.tipo].filter((r) => r.uuid === filtro.uuid);
         return salida;
       }
-      const consulta = trx('operacion_registros').select('tipo', 'documento');
-      if (filtro) consulta.where(filtro);
-      for (const fila of await consulta) salida[fila.tipo].push(json(fila.documento));
+      const registros = await leerCompletos();
+      if (!filtro) return registros;
+      salida[filtro.tipo] = registros[filtro.tipo].filter((r) => r.uuid === filtro.uuid);
       return salida;
     },
     async recibo(uuid) {
@@ -69,6 +94,7 @@ function sesionDatos(estado, trx, catalogo) {
         local.eventos.push({ cursor: local.eventos.length + 1, cambios: eventos });
         return;
       }
+      escrituraIniciada = true;
       for (const { tipo, registro } of cambios) {
         const llave = { tipo, uuid: registro.uuid };
         const datos = {
@@ -78,7 +104,15 @@ function sesionDatos(estado, trx, catalogo) {
         const actualizado = await trx('operacion_registros').where(llave).update(datos);
         if (!actualizado) await trx('operacion_registros').insert({ ...llave, ...datos });
       }
-      await trx('operacion_eventos').insert({ cambios: JSON.stringify(eventos) });
+      const [cursor] = await trx('operacion_eventos').insert({ cambios: JSON.stringify(eventos) });
+      if (completos) {
+        const siguientes = Object.fromEntries(
+          Object.entries(completos).map(([tipo, filas]) => [tipo, [...filas]]),
+        );
+        aplicarCambiosOperativos(siguientes, cambios);
+        completos = siguientes;
+        pendiente = { cursor: Number(cursor), registros: siguientes };
+      }
     },
     async pagina(cursor, limite) {
       if (!trx) return local.eventos.slice(cursor, cursor + limite);
@@ -137,13 +171,20 @@ function sesionDatos(estado, trx, catalogo) {
 }
 
 export function crearAlmacenOperacion(almacen, catalogo, db) {
+  const cache = { valor: null };
   return {
     async leer(funcion) {
-      if (db) return db.transaction((trx) => funcion(sesionDatos(null, trx, catalogo)));
+      if (db) return db.transaction((trx) => funcion(sesionDatos(null, trx, catalogo, cache)));
       return funcion(sesionDatos(await almacen.leer(), null, catalogo));
     },
-    cambiar(funcion) {
-      return almacen.cambiar((estado, trx) => funcion(sesionDatos(estado, trx, catalogo)));
+    async cambiar(funcion) {
+      let sesion;
+      const resultado = await almacen.cambiar((estado, trx) => {
+        sesion = sesionDatos(estado, trx, catalogo, cache);
+        return funcion(sesion);
+      });
+      sesion.confirmarCache();
+      return resultado;
     },
   };
 }
