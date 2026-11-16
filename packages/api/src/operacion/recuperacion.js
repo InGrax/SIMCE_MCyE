@@ -171,17 +171,20 @@ function validarCorte(corte) {
 
 export async function exportarCorteOperativo(almacen, catalogo) {
   // El mismo bloqueo que serializa escrituras proporciona un corte consistente.
-  return almacen.cambiar(async (estado, trx) => {
-    exigirOperacionDisponible(estado);
-    return validarCorte({
-      formato: 'SIMCE:RECUPERACION:1',
-      origen: origen(estado),
-      creadoEn: new Date().toISOString(),
-      catalogo: await catalogo.leerEn(estado, trx),
-      operacion: await leerOperacion(estado, trx),
-      auditoria: structuredClone(estado.auditoria),
-    });
-  });
+  return almacen.cambiar(
+    async (estado, trx) => {
+      exigirOperacionDisponible(estado);
+      return validarCorte({
+        formato: 'SIMCE:RECUPERACION:1',
+        origen: origen(estado),
+        creadoEn: new Date().toISOString(),
+        catalogo: await catalogo.leerEn(estado, trx),
+        operacion: await leerOperacion(estado, trx),
+        auditoria: structuredClone(estado.auditoria),
+      });
+    },
+    { auditoriaCompleta: true },
+  );
 }
 
 async function insertarLotes(trx, tabla, filas) {
@@ -269,53 +272,56 @@ export async function conciliarCorteOperativo(
     'Confirma que el corte contiene todas las emisiones hasta la interrupción y registra la evidencia de conciliación.',
   );
   const hash = huella(serializarEstable(corte));
-  return almacen.cambiar(async (estado, trx) => {
-    exigir(origen(estado) === corte.origen, 'El corte pertenece a otra instalación.');
-    if (estado.restauracionOperativa?.corteSha256 === hash)
-      return { repetida: true, corteSha256: hash };
-    exigir(
-      estado.restauracionOperativa?.estado === 'PENDIENTE',
-      'La conciliación requiere una restauración pendiente.',
-    );
-    const actual = await leerOperacion(estado, trx);
-    for (const [uuid, recibo] of Object.entries(actual.recibos))
+  return almacen.cambiar(
+    async (estado, trx) => {
+      exigir(origen(estado) === corte.origen, 'El corte pertenece a otra instalación.');
+      if (estado.restauracionOperativa?.corteSha256 === hash)
+        return { repetida: true, corteSha256: hash };
       exigir(
-        igual(corte.operacion.recibos[uuid], recibo),
-        'El corte es anterior o incompatible con operaciones ya conservadas.',
+        estado.restauracionOperativa?.estado === 'PENDIENTE',
+        'La conciliación requiere una restauración pendiente.',
       );
-    const eventosCorte = new Map(corte.operacion.eventos.map((e) => [e.cursor, e]));
-    for (const evento of actual.eventos)
-      exigir(
-        igual(eventosCorte.get(evento.cursor), evento),
-        'La réplica restaurada no es un prefijo del corte.',
-      );
-    for (const [serie, valor] of Object.entries(actual.series))
-      exigir(
-        (corte.operacion.series[serie] ?? -1) >= valor,
-        'La conciliación reduciría un consecutivo.',
-      );
-    const eventos = new Map(estado.auditoria.map((e) => [e.id, e]));
-    for (const evento of corte.auditoria) {
-      exigir(
-        !eventos.has(evento.id) || igual(eventos.get(evento.id), evento),
-        'La bitácora contiene versiones incompatibles.',
-      );
-      eventos.set(evento.id, evento);
-    }
-    await instalarCorte(estado, trx, corte);
-    estado.auditoria = [...eventos.values()];
-    estado.restauracionOperativa = {
-      ...estado.restauracionOperativa,
-      estado: 'CONCILIADA',
-      corteSha256: hash,
-      conciliadaEn: new Date().toISOString(),
-      motivo: motivo.trim(),
-    };
-    auditar(estado, { id: 'sistema' }, 'CONCILIAR_OPERACION', hash);
-    return {
-      repetida: false,
-      corteSha256: hash,
-      remisiones: corte.operacion.registros.remisiones.length,
-    };
-  });
+      const actual = await leerOperacion(estado, trx);
+      for (const [uuid, recibo] of Object.entries(actual.recibos))
+        exigir(
+          igual(corte.operacion.recibos[uuid], recibo),
+          'El corte es anterior o incompatible con operaciones ya conservadas.',
+        );
+      const eventosCorte = new Map(corte.operacion.eventos.map((e) => [e.cursor, e]));
+      for (const evento of actual.eventos)
+        exigir(
+          igual(eventosCorte.get(evento.cursor), evento),
+          'La réplica restaurada no es un prefijo del corte.',
+        );
+      for (const [serie, valor] of Object.entries(actual.series))
+        exigir(
+          (corte.operacion.series[serie] ?? -1) >= valor,
+          'La conciliación reduciría un consecutivo.',
+        );
+      const eventos = new Map(estado.auditoria.map((e) => [e.id, e]));
+      for (const evento of corte.auditoria) {
+        exigir(
+          !eventos.has(evento.id) || igual(eventos.get(evento.id), evento),
+          'La bitácora contiene versiones incompatibles.',
+        );
+        eventos.set(evento.id, evento);
+      }
+      await instalarCorte(estado, trx, corte);
+      estado.auditoria = [...eventos.values()];
+      estado.restauracionOperativa = {
+        ...estado.restauracionOperativa,
+        estado: 'CONCILIADA',
+        corteSha256: hash,
+        conciliadaEn: new Date().toISOString(),
+        motivo: motivo.trim(),
+      };
+      auditar(estado, { id: 'sistema' }, 'CONCILIAR_OPERACION', hash);
+      return {
+        repetida: false,
+        corteSha256: hash,
+        remisiones: corte.operacion.registros.remisiones.length,
+      };
+    },
+    { auditoriaCompleta: true },
+  );
 }

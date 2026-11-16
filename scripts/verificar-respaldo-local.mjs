@@ -11,7 +11,8 @@ import { crearPublicador } from '../packages/api/src/cms/publicacion.js';
 import { crearAutenticacion, hashClave } from '../packages/api/src/cms/autenticacion.js';
 import { crearRutasCms } from '../packages/api/src/cms/rutas.js';
 import { crearAplicacion } from '../packages/api/src/app.js';
-import { sha256 } from './lib/respaldo.mjs';
+import { abrirRespaldo, cifrarRespaldo, sha256 } from './lib/respaldo.mjs';
+import { ejecutarClienteMysql } from './lib/mysql-cliente.mjs';
 import { prepararEmision } from './lib/prueba-recuperacion.mjs';
 import {
   exportarCorteOperativo,
@@ -149,8 +150,19 @@ try {
     conexion('operacion_pdf').select('uuid', 'archivo').orderBy('uuid');
   const nucleo = await registros(db);
   const documentos = await archivosPdf(db);
+  const auditoriaOriginal = (await almacen.leer()).auditoria;
   const archivo = join(carpeta, 'copia.simcebk');
   const manifiesto = await crearRespaldoMysql({ db, base, carpetaMedios: medios, archivo, clave });
+  const copiaAntigua = join(carpeta, 'copia-antes-de-la-migracion.simcebk');
+  await db.migrate.down({ name: '202611140001_auditoria_independiente.js' });
+  try {
+    const sql = await ejecutarClienteMysql('mysqldump', base);
+    assert.equal(await db.schema.hasTable('auditoria_eventos'), false);
+    const paquete = abrirRespaldo(await readFile(archivo), clave);
+    await writeFile(copiaAntigua, cifrarRespaldo({ ...paquete, sql }, clave), { mode: 0o600 });
+  } finally {
+    await db.migrate.latest();
+  }
   const posterior = await cp32.cerrar(almacen, db);
   const corte = abrirCorte(
     cifrarCorte(await exportarCorteOperativo(almacen, cp32.catalogo), clave),
@@ -161,10 +173,11 @@ try {
     db: dbDestino,
     base: destino,
     carpetaMedios: mediosRestaurados,
-    archivo,
+    archivo: copiaAntigua,
     clave,
   });
   const recuperado = await new AlmacenCmsMysql(dbDestino).leer();
+  assert.deepEqual(recuperado.auditoria.slice(0, auditoriaOriginal.length), auditoriaOriginal);
   assert.deepEqual(proyectarPortal(recuperado), publico);
   assert.deepEqual(
     await dbDestino('remisiones').select('remision_uuid', 'folio_final'),
@@ -211,6 +224,7 @@ try {
     'Volcado consistente de toda la base y manifiesto de imágenes',
     'Respaldo cifrado con AES-256-GCM',
     'Restauración en otra base y carpeta vacías',
+    'Migración de una copia anterior con conservación de toda su bitácora',
     'Folios, contenido e imágenes conciliados; sesiones y enlaces anteriores invalidados',
   );
   servicio = await iniciar(new AlmacenCmsMysql(dbDestino), portalDestino, mediosRestaurados);

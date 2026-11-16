@@ -68,6 +68,7 @@ export async function restaurarPruebaMysql({
     throw new Error('La carpeta de restauración de medios debe estar vacía.');
   // Se verifica todo el paquete antes de ejecutar SQL o escribir imágenes.
   await ejecutarClienteMysql('mysql', base, paquete.sql, entorno);
+  await db.migrate.latest();
   const almacen = new AlmacenCmsMysql(db);
   await almacen.cambiar(marcarRestauracionOperativa);
   for (const medio of paquete.medios)

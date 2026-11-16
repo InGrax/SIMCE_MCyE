@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { crearEstadoInicial, actualizarEstado } from './contenido.js';
 import { renombrarAtomico } from './archivoAtomico.js';
 import { marcarRestauracionOperativa } from '../operacion/recuperacion.js';
-import { iniciarAuditoria, completarAuditoria } from './auditoria.js';
+import { iniciarAuditoria, completarAuditoria, validarFiltrosAuditoria } from './auditoria.js';
 
 export class AlmacenCmsArchivo {
   constructor(archivo, inicial) {
@@ -45,31 +45,79 @@ export class AlmacenCmsMysql {
   constructor(db) {
     this.db = db;
   }
+  async consultarAuditoria(filtros) {
+    const { desde, hasta, limite, pagina } = validarFiltrosAuditoria(filtros);
+    const q = this.db('auditoria_eventos').select('documento').whereNotNull('momento');
+    for (const [campo, columna] of [
+      ['usuario', 'usuario_id'],
+      ['entidad', 'entidad'],
+      ['recurso', 'recurso'],
+    ])
+      if (filtros[campo]) q.where(columna, filtros[campo]);
+    if (Number.isFinite(desde)) q.where('momento', '>=', new Date(desde).toISOString());
+    if (Number.isFinite(hasta)) q.where('momento', '<=', new Date(hasta).toISOString());
+    return (
+      await q
+        .orderBy([
+          { column: 'momento', order: 'desc' },
+          { column: 'id', order: 'desc' },
+        ])
+        .limit(limite)
+        .offset((pagina - 1) * limite)
+    ).map((e) => (typeof e.documento === 'string' ? JSON.parse(e.documento) : e.documento));
+  }
   async iniciar() {
     await this.db('cms_estado')
       .insert({ id: 1, documento: JSON.stringify(crearEstadoInicial()) })
       .onConflict('id')
       .ignore();
   }
-  async leer() {
-    const fila = await this.db('cms_estado').where({ id: 1 }).first();
-    if (!fila) throw new Error('Inicializa el gestor antes de utilizarlo.');
-    return actualizarEstado(
-      typeof fila.documento === 'string' ? JSON.parse(fila.documento) : fila.documento,
-    );
+  async leer({ sinAuditoria = false } = {}) {
+    return this.db.transaction(async (tx) => {
+      const fila = await tx('cms_estado').where({ id: 1 }).first();
+      if (!fila) throw new Error('Inicializa el gestor antes de utilizarlo.');
+      const estado = actualizarEstado(
+        typeof fila.documento === 'string' ? JSON.parse(fila.documento) : fila.documento,
+      );
+      if (!sinAuditoria)
+        estado.auditoria = (await tx('auditoria_eventos').orderBy('secuencia')).map((e) =>
+          typeof e.documento === 'string' ? JSON.parse(e.documento) : e.documento,
+        );
+      return estado;
+    });
   }
-  cambiar(funcion) {
+  cambiar(funcion, { auditoriaCompleta = false } = {}) {
     return this.db.transaction(async (trx) => {
       const fila = await trx('cms_estado').where({ id: 1 }).forUpdate().first();
       const estado = actualizarEstado(
         typeof fila.documento === 'string' ? JSON.parse(fila.documento) : fila.documento,
       );
+      const consulta = trx('auditoria_eventos').orderBy('secuencia', 'desc');
+      if (!auditoriaCompleta) consulta.limit(200);
+      estado.auditoria = (await consulta)
+        .reverse()
+        .map((e) => (typeof e.documento === 'string' ? JSON.parse(e.documento) : e.documento));
       const auditoria = iniciarAuditoria(estado);
       const resultado = await funcion(estado, trx);
       completarAuditoria(estado, auditoria);
+      const nuevos = estado.auditoria.slice(auditoria.eventos.length);
+      for (let i = 0; i < nuevos.length; i += 100)
+        await trx('auditoria_eventos').insert(
+          nuevos.slice(i, i + 100).map((e) => ({
+            id: e.id,
+            usuario_id: e.usuarioId ?? null,
+            entidad: e.entidad ?? null,
+            recurso: e.recurso ?? null,
+            momento: e.momento ?? null,
+            documento: JSON.stringify(e),
+          })),
+        );
       await trx('cms_estado')
         .where({ id: 1 })
-        .update({ documento: JSON.stringify(estado), actualizado_en: trx.fn.now() });
+        .update({
+          documento: JSON.stringify({ ...estado, auditoria: [] }),
+          actualizado_en: trx.fn.now(),
+        });
       return resultado;
     });
   }

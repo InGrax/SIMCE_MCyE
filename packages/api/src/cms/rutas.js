@@ -154,7 +154,11 @@ export function crearRutasCms({
     });
   });
   router.get('/cms/auditoria', auth.permitir(responsables), async (req, res) =>
-    res.json(consultarAuditoria(await almacen.leer(), req.query)),
+    res.json(
+      almacen.consultarAuditoria
+        ? await almacen.consultarAuditoria(req.query)
+        : consultarAuditoria(await almacen.leer(), req.query),
+    ),
   );
   router.get('/cms/intereses', auth.permitir(responsables), async (req, res) => {
     const salida = await almacen.cambiar((estado) => {

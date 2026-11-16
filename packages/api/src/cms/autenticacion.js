@@ -94,7 +94,7 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
         issuer: 'simce',
         audience: 'simce-panel',
       });
-      const estado = await almacen.leer();
+      const estado = await almacen.leer({ sinAuditoria: true });
       const usuario = estado.usuarios.find((u) => u.id === payload.sub && u.activo);
       if (
         !usuario ||
@@ -161,7 +161,7 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
     const correo = typeof req.body.correo === 'string' ? req.body.correo.trim().toLowerCase() : '';
     const clave =
       typeof req.body.clave === 'string' && req.body.clave.length <= 200 ? req.body.clave : '';
-    const estado = await almacen.leer();
+    const estado = await almacen.leer({ sinAuditoria: true });
     const usuario = estado.usuarios.find((u) => u.correo === correo && u.activo);
     const coincide = await argon2.verify(usuario?.hash ?? falso, clave);
     if (!usuario || !coincide)
@@ -225,7 +225,9 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
   }
   async function cambiarClave(req, res) {
     req.body ??= {};
-    const usuario = (await almacen.leer()).usuarios.find((u) => u.id === req.usuario.id);
+    const usuario = (await almacen.leer({ sinAuditoria: true })).usuarios.find(
+      (u) => u.id === req.usuario.id,
+    );
     if (
       typeof req.body.anterior !== 'string' ||
       req.body.anterior.length > 200 ||

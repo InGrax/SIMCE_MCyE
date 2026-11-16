@@ -126,7 +126,7 @@ export function completarAuditoria(estado, anterior) {
     evento.posterior ??= null;
   }
 }
-export function consultarAuditoria(estado, filtros) {
+export function validarFiltrosAuditoria(filtros) {
   const permitidos = ['usuario', 'entidad', 'recurso', 'desde', 'hasta', 'limite', 'pagina'];
   for (const [clave, valor] of Object.entries(filtros))
     if (!permitidos.includes(clave) || typeof valor !== 'string' || valor.length > 128)
@@ -155,6 +155,10 @@ export function consultarAuditoria(estado, filtros) {
     pagina > 100000
   )
     throw new ErrorApi(422, 'FILTRO_INVALIDO', 'Revisa el rango de fechas y la página solicitada.');
+  return { desde, hasta, limite, pagina };
+}
+export function consultarAuditoria(estado, filtros) {
+  const { desde, hasta, limite, pagina } = validarFiltrosAuditoria(filtros);
   return estado.auditoria
     .filter(
       (e) =>
