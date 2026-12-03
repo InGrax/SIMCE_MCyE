@@ -6,6 +6,12 @@ const formatoFecha = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'UTC',
 });
 
+function pulsoFueraDelAviso({ target, currentTarget, clientX, clientY }) {
+  if (target !== currentTarget) return false;
+  const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+  return clientX < left || clientX >= right || clientY < top || clientY >= bottom;
+}
+
 export function ArticuloAviso({ aviso, className }) {
   const fecha = new Date(`${aviso.fecha}T00:00:00Z`);
   return (
@@ -24,6 +30,7 @@ export function ArticuloAviso({ aviso, className }) {
 export function AvisosEmergentes({ destinoAlCerrar }) {
   const { avisos, avisoEnPrevia } = useContenidoPortal();
   const ventana = useRef(null);
+  const inicioFuera = useRef(false);
   const esPrevia = Boolean(avisoEnPrevia);
   const visibles = esPrevia ? avisos.filter((aviso) => aviso.id === avisoEnPrevia) : avisos;
   const hayAvisos = visibles.length > 0;
@@ -40,7 +47,16 @@ export function AvisosEmergentes({ destinoAlCerrar }) {
       className={esPrevia ? 'avisos-emergentes avisos-emergentes-previa' : 'avisos-emergentes'}
       aria-labelledby="titulo-avisos-emergentes"
       open={esPrevia || undefined}
+      onPointerDown={(evento) => {
+        inicioFuera.current = !esPrevia && pulsoFueraDelAviso(evento);
+      }}
+      onClick={(evento) => {
+        const cerrar = inicioFuera.current && pulsoFueraDelAviso(evento);
+        inicioFuera.current = false;
+        if (cerrar) evento.currentTarget.close();
+      }}
       onClose={() => {
+        inicioFuera.current = false;
         if (document.activeElement === document.body)
           destinoAlCerrar.current?.focus({ preventScroll: true });
       }}

@@ -344,6 +344,12 @@ try {
   await visitanteAviso.getByRole('heading', { name: titulo, exact: true }).waitFor();
   await visitanteAviso.reload();
   await emergente.waitFor();
+  await emergente.getByRole('heading', { name: titulo, exact: true }).click();
+  assert.equal(await emergente.isVisible(), true);
+  await visitanteAviso.mouse.click(4, 4);
+  await emergente.waitFor({ state: 'hidden' });
+  await visitanteAviso.reload();
+  await emergente.waitFor();
   await visitanteAviso.keyboard.press('Escape');
   await emergente.waitFor({ state: 'hidden' });
   const sinJs = await browser.newPage({ javaScriptEnabled: false });
@@ -432,7 +438,7 @@ try {
     'Publicar y generar HTML legible sin JavaScript',
     'Contenido oculta la publicación cuando está al día y publica cambios en una sola operación',
     'Contenido identifica y restaura versiones de texto y orden como borrador',
-    'Mostrar el aviso al abrir el portal, cerrarlo y volver a mostrarlo al recargar',
+    'Mostrar el aviso al abrir el portal, cerrarlo desde el fondo y volver a mostrarlo al recargar',
     'Archivar, volver a publicar y eliminar avisos desde el panel',
     'CP-31: mantener el HTML previo si falla el archivo y retirar el aviso al regenerar',
   );
