@@ -61,12 +61,11 @@ export function Separador({ archivo = 'PapelRasgadoHorizontalFigma2.svg', classN
 const decoraciones = {
   hero: [
     ['hero-decoration.png', 'hero-decoracion', '47:577'],
-    ['PorterhouseSteakCorteResChoiceJc1.png', 'hero-carne', '47:578'],
     ['Shadown.svg', 'hero-sombra', '47:579'],
-    ['Cilantro1.png', 'hero-cilantro-1', '47:583'],
-    ['Cilantro1.png', 'hero-cilantro-2', '47:584'],
-    ['Cilantro1.png', 'hero-cilantro-3', '47:585'],
-    ['Romero2600X6001.png', 'hero-romero', '47:608'],
+    ['Cilantro1.png', 'hero-cilantro-1', '47:583', 14],
+    ['Cilantro1.png', 'hero-cilantro-2', '47:584', -20],
+    ['Cilantro1.png', 'hero-cilantro-3', '47:585', 9],
+    ['Romero2600X6001.png', 'hero-romero', '47:608', 28],
   ],
   modulo: [
     ['Cilantro1.png', 'modulo-cilantro-1', '5:314'],
@@ -95,10 +94,10 @@ const decoraciones = {
   pie: [['Ellipse14.svg', 'pie-luz', '47:781']],
 };
 
-export function Decoraciones({ grupo }) {
+export function Decoraciones({ grupo, children }) {
   return (
     <div className={`decoraciones decoraciones-${grupo}`} aria-hidden="true">
-      {decoraciones[grupo].map(([archivo, clase, nodo]) =>
+      {decoraciones[grupo].map(([archivo, clase, nodo, recorrido]) =>
         archivo === 'Shadown.svg' ? (
           <span key={clase} className={`decoracion ${clase}`} data-node-id={nodo} />
         ) : (
@@ -107,12 +106,12 @@ export function Decoraciones({ grupo }) {
             archivo={archivo}
             className={clase}
             nodo={nodo}
-            loading={clase === 'hero-carne' ? undefined : 'lazy'}
-            fetchPriority={clase === 'hero-carne' ? 'high' : 'low'}
-            decoding={clase === 'hero-carne' ? 'sync' : 'async'}
+            data-parallax={recorrido}
+            loading="lazy"
           />
         ),
       )}
+      {children}
     </div>
   );
 }

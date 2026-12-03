@@ -23,6 +23,16 @@ const listas = {
   programa: 'programas',
   galeria: 'galeria',
 };
+const reemplazosFotosProducto = new Map([
+  ['CarneDeHamburguesa1200X7092.png', 'producto-hamburguesa.png'],
+  ['Images1.png', 'producto-pastor.png'],
+  ['FiambreJamonCocido1.png', 'producto-jamon.png'],
+  ['salchichas-referencia.png', 'producto-salchicha.png'],
+  ['Images4.png', 'producto-chorizo.png'],
+  ['613Fb100844FaChistorraEspaOlaDeCerdoOloTiendas1600X16001.png', 'producto-chistorra.png'],
+  ['Images3.png', 'producto-pate.png'],
+  ['Images2.png', 'producto-butifarra.png'],
+]);
 const campos = [
   'nombre',
   'titulo',
@@ -290,6 +300,12 @@ export function actualizarEstado(estado) {
                   a.publicado?.nombre === referencia.areaId),
             )?.id ?? '';
       }
+    }
+  }
+  for (const entrada of estado.entradas.filter((e) => e.tipo === 'producto')) {
+    for (const datos of [entrada.borrador, entrada.publicado].filter(Boolean)) {
+      const fotoNueva = reemplazosFotosProducto.get(datos.foto);
+      if (fotoNueva) datos.foto = fotoNueva;
     }
   }
   for (const entrada of estado.entradas.filter((e) => e.tipo === 'galeria')) {

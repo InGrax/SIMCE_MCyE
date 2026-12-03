@@ -475,11 +475,42 @@ em {
   top: 71.1px;
 }
 .hero-carne {
+  position: absolute;
   width: 496px;
   height: 496px;
   left: 59.7222%;
   top: 32px;
+}
+.hero-foto {
+  inset: 16%;
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
   object-fit: cover;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+.hero-foto[data-recorte] {
+  inset: 10%;
+  width: 80%;
+  height: 80%;
+  border-radius: 0;
+  object-fit: contain;
+}
+.hero-foto-inicial {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.hero-foto[data-visible='true'] {
+  z-index: 1;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-foto {
+    transition: none;
+  }
 }
 .hero-sombra {
   background:
@@ -618,10 +649,6 @@ em {
 .modulo + .separador {
   margin-top: -4px;
 }
-.separador-practicas {
-  background: #202020;
-}
-
 .modulo {
   min-height: 1024px;
   padding-top: 23px;
@@ -982,7 +1009,7 @@ em {
 .practicas {
   min-height: 1217px;
   background: #202020;
-  padding-top: 122px;
+  padding-top: 64px;
 }
 .practicas-contenido {
   margin-inline: 87px 78px;
@@ -1329,6 +1356,7 @@ em {
   position: relative;
   overflow: hidden;
   min-width: 0;
+  background: #000;
 }
 .producto-destacado figure > img {
   position: absolute;
@@ -1336,6 +1364,10 @@ em {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.producto-destacado figure > img[data-recorte] {
+  padding: clamp(12px, 2vw, 28px);
+  object-fit: contain;
 }
 .producto-fichas {
   display: grid;
@@ -2848,6 +2880,27 @@ button:not(:disabled):active,
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.hero-titulo-linea {
+  display: inline-block;
+  max-width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-titulo-linea {
+    animation: entrada-titulo-portada 400ms var(--ease-out) backwards;
+  }
+  .hero-titulo-linea:nth-of-type(2) {
+    animation-delay: 50ms;
+  }
+  .hero-titulo-linea:nth-of-type(3) {
+    animation-delay: 100ms;
+  }
+}
+@keyframes entrada-titulo-portada {
+  from {
+    opacity: 0.55;
+    transform: translateY(8px);
+  }
+}
 .hero-descripcion {
   max-width: 54ch;
   margin-top: 32px;
@@ -3348,7 +3401,7 @@ button:not(:disabled):active,
   padding: 12px;
   border: 2px solid transparent;
   border-radius: var(--radio-control);
-  background: #301a16;
+  background: #000;
 }
 .productos-selector button:nth-child(n) > img {
   inset: 0;
@@ -3356,7 +3409,14 @@ button:not(:disabled):active,
   height: 100%;
   object-fit: cover;
 }
-.productos-selector button::after {
+.productos-selector button[data-recorte] > img {
+  padding: 6px 12px 26px;
+  object-fit: contain;
+}
+.productos-selector button[aria-pressed='false'] > img {
+  filter: grayscale(1);
+}
+.productos-selector button:not([data-recorte])::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -4007,47 +4067,137 @@ button:not(:disabled):active,
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .boton:hover:not(:active):not(:disabled):not([aria-disabled='true']),
-  .boton-menu:hover:not(:active) {
-    background-color: #8f1d13;
-    transform: translateY(-1px);
-  }
-  .boton-borde:hover {
-    background-color: #2d0e0a;
-  }
-  .boton-menu:hover {
-    background-color: #682b26;
-  }
-  .navegacion > a:not(.boton):hover::after {
-    opacity: 1;
-  }
-  .actividad-selector button:not([aria-pressed='true']):hover {
-    background-color: #fff4ef;
-    border-color: #ba8e81;
-  }
-  .productos-selector button:not([aria-pressed='true']):hover:not(:active) {
-    border-color: #ba8e81;
-    transform: translateY(-2px);
-  }
-  .practica-explorar:hover {
-    background-color: #49302a;
-    transform: translateY(-2px);
-  }
-  .restablecer-filtro:not(:disabled):hover {
-    background-color: #49302a;
-  }
-  .area-galeria summary:hover {
-    background-color: #4d2929;
-  }
-  .hero-redes a:hover {
-    background-color: #ffffff1a;
-  }
-  .contacto-dato a:hover,
-  .actividad-consulta:hover,
-  .pie a:not(.marca):hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(:root[data-efectos-hover]) {
+    :is(
+      .boton,
+      .boton-menu,
+      .hero-redes a,
+      .selector-trigger,
+      .restablecer-filtro,
+      .actividad-selector button,
+      .productos-selector button,
+      .practica-explorar,
+      .area-galeria summary
+    ) {
+      transition: transform 160ms var(--ease-out);
+    }
+    :is(.boton, .boton-menu, .practica-explorar, .hero-redes a):hover:where(
+        :not(:active, :disabled, [aria-disabled='true'])
+      ) {
+      transform: translateY(-2px);
+    }
+    .boton:hover:where(:not(:active, :disabled, [aria-disabled='true'])) {
+      background-color: #8f1d13;
+    }
+    .boton-borde:hover {
+      background-color: #2d0e0a;
+    }
+    .boton-menu:hover {
+      background-color: #682b26;
+    }
+    :is(.restablecer-filtro:not(:disabled), .practica-explorar):hover {
+      background-color: #49302a;
+    }
+    .hero-redes a:hover {
+      background-color: #ffffff1a;
+    }
+    .selector-trigger:hover:where(:not(:disabled, [aria-disabled='true'], [data-popup-open])) {
+      border-color: #ba8e81;
+    }
+    .actividad-selector button:not([aria-pressed='true']):hover {
+      background-color: #fff4ef;
+      border-color: #ba8e81;
+    }
+    .productos-selector button:not([aria-pressed='true']):hover:not(:active) {
+      border-color: #ba8e81;
+      transform: translateY(-2px);
+    }
+    .area-galeria summary:hover:not(:active) {
+      background-color: #4d2929;
+    }
+
+    .navegacion > a:not(.boton)::after {
+      scale: 0.75 1;
+      transform-origin: left;
+      transition:
+        opacity 160ms ease,
+        scale 160ms var(--ease-out);
+    }
+    .navegacion > a:not(.boton):is(:hover, [aria-current='location'])::after {
+      opacity: 1;
+      scale: 1;
+    }
+    :is(.contacto-dato a, .actividad-consulta, .consulta-producto, .pie a:not(.marca)):hover,
+    :is(.taller-inscripcion, .solicitud-historial) > summary:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    :is(.flecha, .flecha-correo, .enlace-mapa > img) {
+      transition: translate 160ms var(--ease-out);
+    }
+    :is(.boton, .actividad-consulta, .enlace-mapa):hover:where(
+        :not(:active, :disabled, [aria-disabled='true'])
+      )
+      :is(.flecha, .flecha-correo, .enlace-mapa > img) {
+      translate: 3px 0;
+    }
+
+    :is(
+      .modulo-foto,
+      .area-card,
+      .area-galeria-fotos figure,
+      .practica,
+      .actividad-foto,
+      .producto-destacado figure,
+      .galeria-espacio,
+      .procesos-grid article,
+      .contacto-dato
+    ) {
+      > img {
+        transition: scale 200ms var(--ease-out);
+      }
+      &:hover > img {
+        scale: 1.04;
+      }
+    }
+    .marca-icono {
+      transition: scale 200ms var(--ease-out);
+    }
+    .marca:hover .marca-icono {
+      scale: 1.04;
+    }
+    .hero-carne {
+      pointer-events: auto;
+    }
+    .hero-foto {
+      transition:
+        opacity 500ms var(--ease-out),
+        scale 200ms var(--ease-out);
+    }
+    .hero-carne:hover .hero-foto {
+      scale: 1.04;
+    }
+    .hero [data-parallax] {
+      transition: translate 160ms var(--ease-out);
+    }
+
+    :is(.programas-grid > article, .talleres-grid > article, .aviso) {
+      position: relative;
+    }
+    :is(.programas-grid > article, .talleres-grid > article, .aviso)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 1px solid #ba8e81;
+      border-radius: inherit;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+    :is(.programas-grid > article, .talleres-grid > article, .aviso):hover::after {
+      opacity: 1;
+    }
   }
 }
 
@@ -4068,15 +4218,6 @@ button:not(:disabled):active,
     gap: 8px;
     padding-inline: 12px;
     font-size: 0.875rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .boton:hover,
-  .boton-menu:hover,
-  .productos-selector button:not([aria-pressed='true']):hover,
-  .practica-explorar:hover {
-    transform: none;
   }
 }
 

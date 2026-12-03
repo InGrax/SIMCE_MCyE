@@ -7,9 +7,10 @@ import {
   SeguimientoConsultaTaller,
 } from './ConsultaTaller.jsx';
 import { avisoPrivacidad } from './avisoPrivacidad.js';
-import { procesos, secciones } from './contenido.js';
+import { esFotoRecortadaProducto, procesos, secciones } from './contenido.js';
 import { ContenidoPortal, useContenidoPortal } from './contextoContenido.jsx';
 import { Decoraciones, Etiqueta, Flecha, Imagen, Marca, Separador } from './componentes.jsx';
+import { ProductosPortada } from './ProductosPortada.jsx';
 import { useGaleriaAnimada, useInteraccionesPortal, useTransicionFicha } from './animaciones.js';
 import { SelectorSuave } from './SelectorSuave.jsx';
 import { enlaceConsulta, guardarConsulta } from './consultasGuardadas.js';
@@ -144,28 +145,31 @@ function Encabezado() {
   );
 }
 
-function Inicio() {
-  const { correo, institucion } = useContenidoPortal();
+function Inicio({ ref }) {
+  const { correo, institucion, productos } = useContenidoPortal();
   return (
     <section
       id="inicio"
+      ref={ref}
       tabIndex={-1}
       className="hero seccion"
       aria-labelledby="titulo-inicio"
       data-node-id="47:496"
     >
-      <Decoraciones grupo="hero" />
       <div className="hero-contenido">
         <p className="hero-sobretitulo">FES Cuautitlán · UNAM</p>
         <h1 id="titulo-inicio">
           {institucion.nombre !== 'Módulo de Carnes y Embutidos' ? (
-            institucion.nombre
+            <span className="hero-titulo-linea">{institucion.nombre}</span>
           ) : (
             <>
-              Módulo de
+              <span className="hero-titulo-linea">Módulo de</span>
               <br />
-              <span className="color-carnes">Carnes</span> y<br />
-              <span className="color-embutidos">Embutidos</span>
+              <span className="hero-titulo-linea">
+                <span className="color-carnes">Carnes</span> y
+              </span>
+              <br />
+              <span className="hero-titulo-linea color-embutidos">Embutidos</span>
             </>
           )}
         </h1>
@@ -179,6 +183,9 @@ function Inicio() {
           </a>
         </div>
       </div>
+      <Decoraciones grupo="hero">
+        <ProductosPortada productos={productos} />
+      </Decoraciones>
       <aside className="hero-redes" aria-label="Enlaces de contacto">
         <a href={`mailto:${correo}`} aria-label="Enviar correo al módulo">
           <Imagen archivo="Vector.svg" nodo="47:605" />
@@ -640,6 +647,7 @@ function Productos() {
                 key={item.id ?? item.nombre}
                 archivo={item.foto}
                 className={`producto-imagen ficha-animada${producto === item ? ' es-visible' : ''}`}
+                data-recorte={esFotoRecortadaProducto(item.foto) || undefined}
                 ref={producto === item ? foto : undefined}
                 aria-hidden={producto !== item}
                 alt={
@@ -673,8 +681,9 @@ function Productos() {
             <button
               type="button"
               key={item.nombre}
-              aria-pressed={seleccion === i}
+              aria-pressed={producto === item}
               aria-controls="producto-detalle"
+              data-recorte={esFotoRecortadaProducto(item.foto) || undefined}
               onClick={() => seleccionar(i)}
             >
               <Imagen archivo={item.foto} nodo={item.nodo} loading="lazy" />
@@ -1114,7 +1123,8 @@ function Talleres() {
 
 function PaginaPortal() {
   const contenido = useRef(null);
-  useInteraccionesPortal();
+  const portada = useRef(null);
+  useInteraccionesPortal(portada);
   return (
     <>
       <a className="saltar-contenido" href="#contenido-principal">
@@ -1125,7 +1135,7 @@ function PaginaPortal() {
         <SeguimientoConsultaTaller />
         <SeguimientoConsultaTaller tipo="SS" />
         <SeguimientoInscripcion />
-        <Inicio />
+        <Inicio ref={portada} />
         <Separador
           archivo="PapelRasgadoHorizontalFigma1.svg"
           className="separador-hero"
@@ -1136,17 +1146,7 @@ function PaginaPortal() {
         <Areas />
         <Separador className="separador-a-claro" nodo="10:10" />
         <Procesos />
-        <Separador
-          archivo="PapelRasgadoHorizontalFigma3.svg"
-          className="separador-practicas"
-          nodo="23:22"
-        />
         <Practicas />
-        <Separador
-          archivo="PapelRasgadoHorizontalFigma4.svg"
-          className="separador-a-claro"
-          nodo="36:51"
-        />
         <Actividades />
         <Productos />
         <ServicioSocial />

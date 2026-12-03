@@ -196,7 +196,7 @@ export const actividades = [
 export const productos = [
   {
     nombre: 'Hamburguesa',
-    foto: 'CarneDeHamburguesa1200X7092.png',
+    foto: 'producto-hamburguesa.png',
     nodo: '47:344',
     descripcion:
       'Carne molida y formada en porciones. Su elaboración permite estudiar la formulación, la textura y el aprovechamiento de distintas especies.',
@@ -205,7 +205,7 @@ export const productos = [
   },
   {
     nombre: 'Pastor',
-    foto: 'Images1.png',
+    foto: 'producto-pastor.png',
     nodo: '47:352',
     descripcion:
       'Preparación de carne condimentada y marinada. Es una referencia para estudiar cómo la formulación y el tiempo de marinado influyen en las características del producto.',
@@ -213,7 +213,7 @@ export const productos = [
   },
   {
     nombre: 'Jamón',
-    foto: 'FiambreJamonCocido1.png',
+    foto: 'producto-jamon.png',
     nodo: '47:363',
     descripcion:
       'Producto cárnico cocido que permite conocer etapas de preparación, tratamiento térmico y rebanado, así como el cuidado durante el empacado.',
@@ -221,7 +221,7 @@ export const productos = [
   },
   {
     nombre: 'Salchicha',
-    foto: 'salchichas-referencia.png',
+    foto: 'producto-salchicha.png',
     nodo: '47:369',
     descripcion:
       'Embutido de textura fina y uniforme. Su estudio vincula la molienda, la mezcla, el embutido y el tratamiento térmico con la calidad del producto.',
@@ -229,7 +229,7 @@ export const productos = [
   },
   {
     nombre: 'Chorizo',
-    foto: 'Images4.png',
+    foto: 'producto-chorizo.png',
     nodo: '47:401',
     descripcion:
       'Embutido condimentado de textura característica. Permite explorar el equilibrio entre materia prima, ingredientes y proceso de elaboración.',
@@ -237,7 +237,7 @@ export const productos = [
   },
   {
     nombre: 'Chistorra',
-    foto: '613Fb100844FaChistorraEspaOlaDeCerdoOloTiendas1600X16001.png',
+    foto: 'producto-chistorra.png',
     nodo: '47:398',
     descripcion:
       'Embutido delgado condimentado. Su presentación ayuda a comparar el calibre, la textura y el proceso de formado con otros productos del catálogo.',
@@ -245,7 +245,7 @@ export const productos = [
   },
   {
     nombre: 'Paté',
-    foto: 'Images3.png',
+    foto: 'producto-pate.png',
     nodo: '47:395',
     descripcion:
       'Preparación cárnica de consistencia untable. Su elaboración sirve como referencia para estudiar la mezcla de ingredientes, la textura y el tratamiento térmico.',
@@ -253,13 +253,17 @@ export const productos = [
   },
   {
     nombre: 'Butifarra',
-    foto: 'Images2.png',
+    foto: 'producto-butifarra.png',
     nodo: '47:392',
     descripcion:
       'Embutido que permite conocer distintas formulaciones y presentaciones. Su estudio relaciona el tamaño de partícula, la mezcla y el embutido con el resultado final.',
     enfoque: 'Mezcla y formado de embutidos',
   },
 ];
+
+export function esFotoRecortadaProducto(archivo) {
+  return productos.some(({ foto }) => foto === archivo);
+}
 
 export const galeria = [
   {

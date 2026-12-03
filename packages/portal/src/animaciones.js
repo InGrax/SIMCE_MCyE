@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { animate } from 'animejs';
 
 const consultaMovimiento = '(prefers-reduced-motion: reduce)';
+const consultaHover =
+  '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
 const duracion = { entrada: 240, salida: 160 };
 
 export function permiteAnimar() {
@@ -17,25 +19,85 @@ function limpiarFicha(elemento) {
   elemento.style.removeProperty('transform');
 }
 
-export function useInteraccionesPortal() {
+function activarParallaxPortada(portada) {
+  const plantas = Array.from(portada.querySelectorAll('[data-parallax]'), (imagen) => ({
+    imagen,
+    recorrido: Number(imagen.dataset.parallax),
+  }));
+  let cuadro = null;
+  let puntero;
+  const actualizar = () => {
+    cuadro = null;
+    const { left, top, width, height } = portada.getBoundingClientRect();
+    const x = ((puntero.clientX - left) / width) * 2 - 1;
+    const y = ((puntero.clientY - top) / height) * 2 - 1;
+    for (const { imagen, recorrido } of plantas) {
+      imagen.style.translate = `${(x * recorrido).toFixed(2)}px ${(y * recorrido * 0.7).toFixed(2)}px`;
+    }
+  };
+  const mover = (evento) => {
+    if (evento.pointerType !== 'mouse') return;
+    puntero = evento;
+    cuadro ??= window.requestAnimationFrame(actualizar);
+  };
+  const centrar = () => {
+    if (cuadro !== null) window.cancelAnimationFrame(cuadro);
+    cuadro = null;
+    for (const { imagen } of plantas) imagen.style.removeProperty('translate');
+  };
+  portada.addEventListener('pointermove', mover, { passive: true });
+  portada.addEventListener('pointerleave', centrar);
+  portada.addEventListener('pointercancel', centrar);
+  window.addEventListener('blur', centrar);
+  return () => {
+    portada.removeEventListener('pointermove', mover);
+    portada.removeEventListener('pointerleave', centrar);
+    portada.removeEventListener('pointercancel', centrar);
+    window.removeEventListener('blur', centrar);
+    centrar();
+  };
+}
+
+export function useInteraccionesPortal(portada) {
   useEffect(() => {
     const raiz = document.documentElement;
     const entradaAnterior = raiz.dataset.entrada;
+    const hover = window.matchMedia(consultaHover);
+    const { hardwareConcurrency, deviceMemory } = navigator;
+    const dispositivoLimitado =
+      (hardwareConcurrency > 0 && hardwareConcurrency < 4) ||
+      (deviceMemory > 0 && deviceMemory <= 4);
+    let detenerParallax;
+    const actualizarHover = () => {
+      const activo = hover.matches && !dispositivoLimitado;
+      raiz.toggleAttribute('data-efectos-hover', activo);
+      if (activo && portada.current) {
+        detenerParallax ??= activarParallaxPortada(portada.current);
+      } else {
+        detenerParallax?.();
+        detenerParallax = undefined;
+      }
+    };
     const usarTeclado = () => {
       raiz.dataset.entrada = 'teclado';
     };
     const usarPuntero = () => {
       raiz.dataset.entrada = 'puntero';
     };
+    actualizarHover();
+    hover.addEventListener('change', actualizarHover);
     document.addEventListener('keydown', usarTeclado, true);
     document.addEventListener('pointerdown', usarPuntero, true);
     return () => {
+      hover.removeEventListener('change', actualizarHover);
+      raiz.removeAttribute('data-efectos-hover');
+      detenerParallax?.();
       document.removeEventListener('keydown', usarTeclado, true);
       document.removeEventListener('pointerdown', usarPuntero, true);
       if (entradaAnterior === undefined) delete raiz.dataset.entrada;
       else raiz.dataset.entrada = entradaAnterior;
     };
-  }, []);
+  }, [portada]);
 }
 
 export function useTransicionFicha(raiz, seleccion) {
