@@ -20,15 +20,13 @@ export function comprobarVersion(taller, version) {
     );
 }
 
-export function configurarTaller(estado, id, datos, usuario) {
-  const taller = buscarTaller(estado, id);
-  comprobarVersion(taller, datos.version);
+function validarConfiguracion(estado, taller, datos) {
   const anterior = taller.inscripcion;
   const temario = textoInscripcion(datos.temario, 'contenido temático', 4000, true);
   const sede = textoInscripcion(datos.sede, 'sede', 300);
   if (!Number.isInteger(datos.cupo) || datos.cupo < 1 || datos.cupo > 10000)
     throw new ErrorApi(422, 'CUPO_INVALIDO', 'El cupo debe ser un entero entre 1 y 10000.');
-  if (datos.cupo < plazasOcupadas(estado, id))
+  if (datos.cupo < plazasOcupadas(estado, taller.id))
     throw new ErrorApi(
       409,
       'CUPO_INFERIOR_A_OCUPACION',
@@ -59,8 +57,8 @@ export function configurarTaller(estado, id, datos, usuario) {
   const cambiaFechas = anterior && ['apertura', 'cierre'].some((c) => datos[c] !== anterior[c]);
   if (cambiaFechas) textoInscripcion(datos.motivo, 'motivo del cambio de fechas', 500);
   if (!taller.borrador.inicio || !taller.borrador.fin)
-    throw new ErrorApi(422, 'CONTENIDO_INCOMPLETO', 'Guarda primero las fechas del taller.');
-  taller.inscripcion = {
+    throw new ErrorApi(422, 'CONTENIDO_INCOMPLETO', 'Completa las fechas del taller.');
+  return {
     temario,
     sede,
     cupo: datos.cupo,
@@ -68,18 +66,78 @@ export function configurarTaller(estado, id, datos, usuario) {
     cierre: instantes[1],
     estado: 'programado',
   };
-  taller.version++;
-  estado.revisionPortal++;
-  if (cambiaFechas)
+}
+
+function aplicarConfiguracion(estado, taller, configuracion, motivo, usuario) {
+  const anterior = taller.inscripcion;
+  taller.inscripcion = configuracion;
+  if (anterior && ['apertura', 'cierre'].some((c) => configuracion[c] !== anterior[c]))
     (taller.historialOperativo ??= []).push({
       accion: 'CAMBIAR_PERIODO',
-      motivo: datos.motivo.trim(),
+      motivo: motivo.trim(),
       usuarioId: usuario.id,
       anterior,
       momento: new Date().toISOString(),
     });
-  auditar(estado, usuario, 'CONFIGURAR_INSCRIPCION', id);
+  auditar(estado, usuario, 'CONFIGURAR_INSCRIPCION', taller.id);
+}
+
+export function configurarTaller(estado, id, datos, usuario) {
+  const taller = buscarTaller(estado, id);
+  comprobarVersion(taller, datos.version);
+  aplicarConfiguracion(
+    estado,
+    taller,
+    validarConfiguracion(estado, taller, datos),
+    datos.motivo,
+    usuario,
+  );
+  delete taller.borrador.inscripcion;
+  taller.version++;
+  estado.revisionPortal++;
   return taller;
+}
+
+export function prepararInscripcionBorrador(estado, taller, datos) {
+  if (taller.inscripcion && taller.inscripcion.estado !== 'programado')
+    throw new ErrorApi(
+      409,
+      'TALLER_TERMINADO',
+      'Un taller cancelado o concluido conserva su configuración.',
+    );
+  if (datos === null) return null;
+  if (typeof datos !== 'object' || Array.isArray(datos))
+    throw new ErrorApi(422, 'DATOS_INVALIDOS', 'Revisa la configuración de inscripciones.');
+  const { sede, temario } = taller.borrador;
+  const { cupo, apertura, cierre, motivo } = datos;
+  return {
+    ...validarConfiguracion(estado, taller, { sede, temario, cupo, apertura, cierre, motivo }),
+    ...(motivo ? { motivo: textoInscripcion(motivo, 'motivo del cambio de fechas', 500) } : {}),
+  };
+}
+
+export function publicarInscripcionBorrador(estado, taller, usuario) {
+  const borrador = taller.borrador.inscripcion;
+  if (borrador === undefined) return;
+  if (borrador === null) {
+    if (taller.inscripcion && taller.inscripcion.activa !== false) {
+      taller.inscripcion.activa = false;
+      auditar(estado, usuario, 'DESACTIVAR_INSCRIPCION', taller.id);
+    }
+  } else {
+    aplicarConfiguracion(
+      estado,
+      taller,
+      validarConfiguracion(estado, taller, {
+        ...borrador,
+        sede: taller.borrador.sede,
+        temario: taller.borrador.temario,
+      }),
+      borrador.motivo,
+      usuario,
+    );
+  }
+  delete taller.borrador.inscripcion;
 }
 
 export function registrarInscripcion(estado, id, datos, ahora = new Date()) {
@@ -177,6 +235,7 @@ export function cambiarEstadoTaller(estado, id, datos, usuario, ahora = new Date
     );
   const motivo = textoInscripcion(datos.motivo, 'motivo', 500);
   taller.inscripcion.estado = datos.accion === 'cancelar' ? 'cancelado' : 'concluido';
+  delete taller.borrador.inscripcion;
   taller.version++;
   estado.revisionPortal++;
   (taller.historialOperativo ??= []).push({

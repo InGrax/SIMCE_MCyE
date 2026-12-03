@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vite';
 
+const apiLocal = 'http://127.0.0.1:3000';
+
 export default defineConfig({
   base: '/panel/',
   plugins: [
@@ -36,7 +38,9 @@ export default defineConfig({
   ],
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:3000',
+      '/api': apiLocal,
+      '/figma': apiLocal,
+      '/medios': apiLocal,
     },
   },
 });

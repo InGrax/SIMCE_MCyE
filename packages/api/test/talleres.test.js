@@ -132,6 +132,43 @@ describe('talleres e inscripciones', () => {
       .set('Origin', origen)
       .send(acceso);
 
+  it('mantiene las inscripciones publicadas hasta publicar la ficha y su nuevo cupo', async () => {
+    const anterior = tallerPrueba();
+    const { sede, temario, apertura, cierre } = anterior.inscripcion;
+    const ruta = `/cms/entradas/${id}`;
+    const cambio = {
+      version: anterior.version,
+      datos: { ...anterior.borrador, sede, temario },
+      inscripcion: { cupo: 7, apertura, cierre },
+    };
+    const denegado = await api('editor', 'put', ruta, cambio);
+    expect(denegado.status).toBe(403);
+    const guardado = await api('responsable', 'put', ruta, cambio);
+    expect(guardado.status).toBe(200);
+    expect(guardado.body.borrador.inscripcion.cupo).toBe(7);
+    const publico = () => request(app).get('/api/v1/publico/talleres');
+    expect((await publico()).body.talleres[0].inscripcion.cupo).toBe(1);
+    const publicar = (version) =>
+      api('responsable', 'post', `${ruta}/publicar`, { version, confirmarRevision: true });
+    expect((await publicar(guardado.body.version)).status).toBe(200);
+    expect((await publico()).body.talleres[0].inscripcion.cupo).toBe(7);
+    expect((await inscribir()).status).toBe(201);
+    const publicado = (await almacen.leer()).entradas.find((e) => e.id === id);
+    const desactivar = await api('responsable', 'put', ruta, {
+      version: publicado.version,
+      datos: cambio.datos,
+      inscripcion: null,
+    });
+    expect(desactivar.status).toBe(200);
+    expect((await publico()).body.talleres[0].inscripcion.habilitada).toBe(true);
+    expect((await publicar(desactivar.body.version)).status).toBe(200);
+    expect((await publico()).body.talleres[0].inscripcion.estadoInscripcion).toBe('cerrada');
+    expect((await inscribir(participante('otra@example.test'))).body.error).toBe(
+      'INSCRIPCION_CERRADA',
+    );
+    expect((await almacen.leer()).inscripciones[0].estado).toBe('confirmada');
+  });
+
   it('entrega folio, normaliza correo y registra consentimiento sin publicar datos personales', async () => {
     const resultado = await inscribir(participante(' Participante@Example.test '));
     expect(resultado.status).toBe(201);

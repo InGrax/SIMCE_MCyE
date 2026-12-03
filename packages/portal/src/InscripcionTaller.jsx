@@ -80,7 +80,7 @@ export function InscripcionTaller({ taller }) {
       cambiarOcupado(false);
     }
   }
-  if (!taller.inscripcion)
+  if (!taller.inscripcion || taller.inscripcion.activa === false)
     return <p>Este taller todavía no tiene inscripción en línea. Puedes solicitar información.</p>;
   const inscripcion = actual?.inscripcion;
   return (

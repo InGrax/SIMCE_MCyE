@@ -5,6 +5,7 @@ import { crearRutasCatalogo } from '../catalogo/rutas.js';
 import { crearRutasOperacion } from '../operacion/rutas.js';
 import { crearRutasTalleres } from '../talleres/rutas.js';
 import { validarPublicacionTaller } from '../talleres/reglas.js';
+import { prepararInscripcionBorrador, publicarInscripcionBorrador } from '../talleres/servicio.js';
 import { sinAccesoPrivado } from '../talleres/accesoPrivado.js';
 import {
   registrarSolicitudSocial,
@@ -46,6 +47,39 @@ const version = (entrada, numero) => {
       'La entrada cambió. Recarga antes de guardar.',
     );
 };
+
+function incorporarInscripcion(estado, entrada, inscripcion, usuario) {
+  if (inscripcion === undefined) return;
+  if (entrada.tipo !== 'taller')
+    throw new ErrorApi(422, 'DATOS_INVALIDOS', 'La inscripción corresponde a un taller.');
+  if (!responsables.includes(usuario.rol))
+    throw new ErrorApi(
+      403,
+      'ACCESO_DENEGADO',
+      'Solo responsables y administradores configuran inscripciones.',
+    );
+  entrada.borrador.inscripcion = prepararInscripcionBorrador(estado, entrada, inscripcion);
+}
+
+function archivarBorrador(entrada) {
+  const { version, borrador: datos, orden } = entrada;
+  const anterior = { version, datos, archivadaEn: new Date().toISOString() };
+  if (entrada.tipo === 'taller')
+    anterior.registro =
+      (datos.inscripcion === undefined ? entrada.inscripcion : datos.inscripcion) ?? null;
+  else if (orden !== undefined) anterior.orden = orden;
+  entrada.historial = [anterior, ...entrada.historial].slice(0, 3);
+}
+
+function validarOrden(orden) {
+  if (!Number.isInteger(orden) || orden < 0 || orden > 10000)
+    throw new ErrorApi(422, 'ORDEN_INVALIDO', 'El orden debe ser un entero de 0 a 10000.');
+  return orden;
+}
+
+function conservarOrdenPublicado(entrada) {
+  if (entrada.tipo !== 'taller' && entrada.publicado) entrada.ordenPublicado ??= entrada.orden;
+}
 
 export function crearRutasCms({
   almacen,
@@ -114,19 +148,32 @@ export function crearRutasCms({
     auth.origen,
     registrarInteres,
   );
-  const servirMedio = async (req, res) => {
+  const enviarMedio = async (req, res, enPanel) => {
     if (!/^[a-f0-9-]{36}\.webp$/.test(req.params.archivo))
       throw new ErrorApi(404, 'NO_ENCONTRADO', 'Imagen no encontrada.');
     const ruta = `/medios/${req.params.archivo}`;
     const estado = await almacen.leer();
-    if (!estado.entradas.some((e) => e.publicado?.foto === ruta))
-      throw new ErrorApi(404, 'NO_ENCONTRADO', 'Imagen no publicada.');
+    const disponible = enPanel
+      ? estado.medios.some((medio) => medio.ruta === ruta)
+      : estado.entradas.some((e) => e.publicado?.foto === ruta);
+    if (!disponible)
+      throw new ErrorApi(
+        404,
+        'NO_ENCONTRADO',
+        enPanel ? 'Imagen no encontrada.' : 'Imagen no publicada.',
+      );
+    const archivo = await readFile(join(carpetaMedios, req.params.archivo)).catch((error) => {
+      if (error.code === 'ENOENT')
+        throw new ErrorApi(404, 'NO_ENCONTRADO', 'Imagen no encontrada.');
+      throw error;
+    });
     res
       .type('webp')
       .set('Cache-Control', 'no-store')
       .set('X-Content-Type-Options', 'nosniff')
-      .send(await readFile(join(carpetaMedios, req.params.archivo)));
+      .send(archivo);
   };
+  const servirMedio = (req, res) => enviarMedio(req, res, false);
   router.get('/medios/:archivo', servirMedio);
   router.servirMedio = servirMedio;
   router.post('/auth/login', auth.origen, auth.login);
@@ -149,6 +196,7 @@ export function crearRutasCms({
       entradas: estado.entradas,
       medios: estado.medios,
       tipos,
+      edicionUnificadaTalleres: true,
       revisionPortal: estado.revisionPortal,
       revisionHtml: estado.revisionHtml,
     });
@@ -252,14 +300,13 @@ export function crearRutasCms({
         tipo: req.body.tipo,
         borrador: datos,
         publicado: null,
-        orden: req.body.orden ?? estado.entradas.length,
+        orden: validarOrden(req.body.orden ?? estado.entradas.length),
         version: 1,
         validacion: 'pendiente',
         actualizadoEn: new Date().toISOString(),
         historial: [],
       };
-      if (!Number.isInteger(nueva.orden) || nueva.orden < 0 || nueva.orden > 10000)
-        throw new ErrorApi(422, 'ORDEN_INVALIDO', 'El orden debe ser un entero de 0 a 10000.');
+      incorporarInscripcion(estado, nueva, req.body.inscripcion, req.usuario);
       estado.entradas.push(nueva);
       auditar(estado, req.usuario, 'CREAR_BORRADOR', nueva.id);
       return nueva;
@@ -274,18 +321,15 @@ export function crearRutasCms({
       validarAsociacionGaleria(estado, entrada.tipo, datos);
       if (datos.foto?.startsWith('/medios/') && !estado.medios.some((m) => m.ruta === datos.foto))
         throw new ErrorApi(422, 'IMAGEN_INVALIDA', 'Selecciona una imagen del gestor.');
-      entrada.historial = [
-        { version: entrada.version, datos: entrada.borrador },
-        ...entrada.historial,
-      ].slice(0, 3);
+      archivarBorrador(entrada);
+      conservarOrdenPublicado(entrada);
+      const inscripcionAnterior = entrada.borrador.inscripcion;
       entrada.borrador = datos;
+      if (inscripcionAnterior !== undefined) entrada.borrador.inscripcion = inscripcionAnterior;
+      incorporarInscripcion(estado, entrada, req.body.inscripcion, req.usuario);
       entrada.version++;
       entrada.actualizadoEn = new Date().toISOString();
-      if (req.body.orden !== undefined) {
-        if (!Number.isInteger(req.body.orden) || req.body.orden < 0 || req.body.orden > 10000)
-          throw new ErrorApi(422, 'ORDEN_INVALIDO', 'El orden debe ser un entero de 0 a 10000.');
-        entrada.orden = req.body.orden;
-      }
+      if (req.body.orden !== undefined) entrada.orden = validarOrden(req.body.orden);
       auditar(estado, req.usuario, 'EDITAR_BORRADOR', entrada.id);
       return entrada;
     });
@@ -297,11 +341,16 @@ export function crearRutasCms({
       version(entrada, req.body.version);
       const anterior = entrada.historial.find((v) => v.version === Number(req.params.version));
       if (!anterior) throw new ErrorApi(404, 'NO_ENCONTRADO', 'La versión ya no está disponible.');
-      entrada.historial = [
-        { version: entrada.version, datos: entrada.borrador },
-        ...entrada.historial,
-      ].slice(0, 3);
+      archivarBorrador(entrada);
+      conservarOrdenPublicado(entrada);
       entrada.borrador = structuredClone(anterior.datos);
+      if (entrada.tipo !== 'taller' && anterior.orden !== undefined) entrada.orden = anterior.orden;
+      if (
+        entrada.tipo === 'taller' &&
+        entrada.inscripcion &&
+        entrada.inscripcion.estado !== 'programado'
+      )
+        delete entrada.borrador.inscripcion;
       entrada.version++;
       auditar(estado, req.usuario, 'RESTAURAR_BORRADOR', entrada.id);
       return entrada;
@@ -319,6 +368,7 @@ export function crearRutasCms({
       const entrada = buscar(estado, req.params.id);
       version(entrada, req.body.version);
       validarPublicacion(entrada);
+      if (entrada.tipo === 'taller') publicarInscripcionBorrador(estado, entrada, req.usuario);
       validarPublicacionTaller(entrada, entrada.borrador, req.body.motivo);
       const fechasAnteriores = entrada.fechasPublicadas ?? entrada.publicado;
       if (
@@ -338,6 +388,7 @@ export function crearRutasCms({
       entrada.publicado = structuredClone(entrada.borrador);
       if (entrada.tipo === 'taller')
         entrada.fechasPublicadas = { inicio: entrada.publicado.inicio, fin: entrada.publicado.fin };
+      else entrada.ordenPublicado = entrada.orden;
       entrada.version++;
       entrada.validacion = 'revisado-por-publicador';
       estado.revisionPortal++;
@@ -358,6 +409,7 @@ export function crearRutasCms({
       if (entrada.tipo === 'taller' && entrada.publicado)
         entrada.fechasPublicadas = { inicio: entrada.publicado.inicio, fin: entrada.publicado.fin };
       entrada.publicado = null;
+      delete entrada.ordenPublicado;
       if (
         entrada.tipo === 'area' &&
         estado.entradas.some((e) => e.publicado?.areaId === entrada.id)
@@ -428,10 +480,19 @@ export function crearRutasCms({
       : { id: randomUUID(), tipo: req.body.tipo, orden: estado.entradas.length };
     if (req.body.id && entrada.tipo !== req.body.tipo)
       throw new ErrorApi(422, 'CONTENIDO_INVALIDO', 'El tipo no corresponde a la entrada.');
+    if (req.body.inscripcion !== undefined) {
+      entrada.borrador = datos;
+      incorporarInscripcion(estado, entrada, req.body.inscripcion, req.usuario);
+      publicarInscripcionBorrador(estado, entrada, req.usuario);
+    }
     entrada.publicado = datos;
+    if (entrada.tipo !== 'taller')
+      entrada.ordenPublicado =
+        req.body.orden === undefined ? entrada.orden : validarOrden(req.body.orden);
     if (!req.body.id) estado.entradas.push(entrada);
     res.type('html').send(await publicador.previsualizar(proyectarPortal(estado)));
   });
+  router.get('/cms/medios/:archivo', (req, res) => enviarMedio(req, res, true));
   router.post(
     '/cms/medios',
     express.raw({ type: () => true, limit: 5 * 1024 * 1024 }),

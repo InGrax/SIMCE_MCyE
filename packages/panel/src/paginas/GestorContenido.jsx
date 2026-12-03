@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { rolesOperativos } from '@simce/dominio';
 import { consultarApi, establecerSesion, renovarSesion } from '../servicios/sesion.js';
 import { Prototipo } from './Prototipo.jsx';
-import { InscripcionesTaller, OperacionTaller } from './InscripcionesTaller.jsx';
+import { EditorTaller } from './EditorTaller.jsx';
+import { hayCambiosTallerPublico } from './estadoTaller.js';
+import { AccionesContenido } from './AccionesContenido.jsx';
+import { FotografiasEntrada } from './ImagenContenido.jsx';
+import {
+  hayCambiosContenidoPublico,
+  hayCambiosFicha,
+  nuevaFichaContenido,
+} from './estadoContenido.js';
 import { SolicitudesPanel } from './SolicitudesPanel.jsx';
 import { PanelMarco } from './PanelMarco.jsx';
 import { OperacionesPanel } from './operacion/OperacionesPanel.jsx';
@@ -30,7 +38,6 @@ const especificos = {
   actividad: ['areas', 'enfoque'],
   producto: ['especies', 'enfoque', 'mostrarPrecio', 'precio'],
   programa: ['codigo', 'licenciaturas', 'actividades'],
-  taller: ['inicio', 'fin', 'estadoTaller', 'costo', 'requisitos'],
   aviso: ['fecha'],
   institucion: ['responsable', 'correo', 'mapa', 'ubicacion', 'objetivo'],
   galeria: ['areaId'],
@@ -50,12 +57,7 @@ const etiquetas = {
   especies: 'Especies (una por línea)',
   codigo: 'Clave del programa',
   actividades: 'Actividades (una por línea)',
-  inicio: 'Fecha de inicio',
-  fin: 'Fecha de conclusión',
   fecha: 'Fecha del aviso',
-  estadoTaller: 'Estado del taller',
-  costo: 'Costo indicativo',
-  requisitos: 'Requisitos',
   responsable: 'Responsable',
   correo: 'Correo institucional',
   mapa: 'Enlace de Google Maps',
@@ -317,15 +319,33 @@ export function GestorContenido() {
   const [error, cambiarError] = useState('');
   const [ocupado, cambiarOcupado] = useState(false);
   const [confirmar, confirmarRevision] = useState(false);
+  const [confirmando, mostrarConfirmacion] = useState(false);
   const [previa, cambiarPrevia] = useState('');
   const [vista, cambiarVista] = useState(null);
   const [espacio, cambiarEspacio] = useState('ficha');
-  const [motivoFechas, cambiarMotivoFechas] = useState('');
+  const [tallerParticipantes, cambiarTallerParticipantes] = useState('');
   const bloqueo = useRef(false);
   const editado = useRef(false);
-  const inscripcionEditada = useRef(false);
   const tituloEditor = useRef(null);
+  const confirmacion = useRef(null);
+  const botonPublicar = useRef(null);
   const ultimaSesion = useRef(null);
+  const modificado =
+    tipo !== 'taller' &&
+    (hayCambiosFicha(datos, entrada?.borrador ?? nuevaFichaContenido) ||
+      Number(orden) !== (entrada?.orden ?? 0));
+  useEffect(() => {
+    if (tipo !== 'taller') editado.current = modificado;
+  }, [tipo, modificado]);
+  useEffect(() => {
+    if (confirmando) confirmacion.current?.focus();
+  }, [confirmando]);
+
+  function cerrarConfirmacion() {
+    mostrarConfirmacion(false);
+    confirmarRevision(false);
+  }
+
   function recibir(valor) {
     const previa = ultimaSesion.current;
     ultimaSesion.current = valor;
@@ -352,15 +372,15 @@ export function GestorContenido() {
     }
     if (!valor) {
       editado.current = false;
-      inscripcionEditada.current = false;
       cambiarContenido(null);
       cambiarEntrada(null);
       cambiarTipo('area');
       cambiarDatos({});
+      cambiarOrden(0);
       cambiarPrevia('');
       cambiarVista(null);
       cambiarEspacio('ficha');
-      confirmarRevision(false);
+      cerrarConfirmacion();
     }
   }
   useEffect(() => {
@@ -430,7 +450,7 @@ export function GestorContenido() {
   }, [sesion?.usuario?.id, sesion?.local]);
   useEffect(() => {
     const avisar = (e) => {
-      if (editado.current || inscripcionEditada.current) {
+      if (editado.current) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -464,10 +484,7 @@ export function GestorContenido() {
   }
   function cerrarSesion() {
     return ejecutar(async () => {
-      if (
-        (editado.current || inscripcionEditada.current) &&
-        !window.confirm('¿Cerrar sesión y descartar los cambios sin guardar?')
-      )
+      if (editado.current && !window.confirm('¿Cerrar sesión y descartar los cambios sin guardar?'))
         return;
       await operacionLocal.bloquear().catch((error) => {
         if (sesion?.local) throw error;
@@ -481,38 +498,23 @@ export function GestorContenido() {
       }
     });
   }
-  function descartarInscripcion() {
-    if (
-      inscripcionEditada.current &&
-      !window.confirm('Hay cambios sin guardar en las inscripciones. ¿Quieres descartarlos?')
-    )
-      return false;
-    inscripcionEditada.current = false;
-    return true;
-  }
   function mostrarEspacio(destino) {
     if (destino === espacio && !previa) return;
-    if (!descartarInscripcion()) return;
     cambiarEspacio(destino);
     cambiarPrevia('');
+    cerrarConfirmacion();
     cambiarError('');
     cambiarMensaje('');
   }
   function seleccionar(item, nuevoTipo = tipo, destino = 'ficha') {
     if (editado.current && !window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?'))
       return false;
-    if (!descartarInscripcion()) return false;
     cambiarTipo(nuevoTipo);
     cambiarEspacio(destino);
-    cambiarMotivoFechas('');
     cambiarEntrada(item);
-    cambiarDatos(
-      structuredClone(
-        item?.borrador ?? { nombre: '', descripcion: '', estadoTaller: 'informativo', areas: [] },
-      ),
-    );
+    cambiarDatos(structuredClone(item?.borrador ?? nuevaFichaContenido));
     cambiarOrden(item?.orden ?? 0);
-    confirmarRevision(false);
+    cerrarConfirmacion();
     editado.current = false;
     cambiarPrevia('');
     cambiarError('');
@@ -520,9 +522,8 @@ export function GestorContenido() {
     return true;
   }
   function campo(nombre, valor) {
-    editado.current = true;
     cambiarDatos((actual) => ({ ...actual, [nombre]: valor }));
-    confirmarRevision(false);
+    cerrarConfirmacion();
   }
   function abrirEditor(item) {
     if (seleccionar(item) && matchMedia('(max-width: 800px)').matches)
@@ -534,35 +535,83 @@ export function GestorContenido() {
       datos: { tipo, datos, version: entrada?.version, orden: Number(orden) },
     });
     editado.current = false;
-    await cargar();
     cambiarEntrada(item);
     cambiarDatos(item.borrador);
-    cambiarMensaje('Borrador guardado. Los cambios aún no están publicados.');
+    cambiarOrden(item.orden ?? 0);
+    await cargar();
     return item;
   }
-  async function actualizarTaller() {
-    inscripcionEditada.current = false;
+
+  async function actualizarPublicacion(ruta, item, mensaje, metodo = 'POST') {
+    try {
+      await consultarApi(ruta, {
+        metodo,
+        ...(item && {
+          datos: { version: item.version, confirmarRevision: ruta.endsWith('/publicar') },
+        }),
+      });
+    } catch (error) {
+      if (error.codigo === 'PUBLICACION_PENDIENTE') {
+        const actual = await cargar();
+        if (item) seleccionar(actual.entradas.find((e) => e.id === item.id) ?? null, tipo, espacio);
+      }
+      throw error;
+    }
     const actual = await cargar();
-    seleccionar(
-      actual.entradas.find((e) => e.id === entrada.id),
-      tipo,
-      espacio,
-    );
-    cambiarMensaje('Inscripción del taller actualizada.');
+    if (item) seleccionar(actual.entradas.find((e) => e.id === item.id) ?? null, tipo, espacio);
+    cambiarMensaje(mensaje);
   }
+
+  async function publicarContenido() {
+    const item = !entrada || modificado ? await guardar() : entrada;
+    const mensaje = entrada?.publicado
+      ? 'Cambios publicados en el portal.'
+      : 'Entrada publicada en el portal.';
+    await actualizarPublicacion(`/cms/entradas/${item.id}/publicar`, item, mensaje);
+  }
+
+  function retirarContenido(eliminar) {
+    const confirmacion = eliminar
+      ? '¿Eliminar esta entrada y su historial? Esta acción es definitiva.'
+      : '¿Retirar esta entrada del portal público?';
+    if (!window.confirm(confirmacion)) return;
+    const mensaje = eliminar
+      ? 'Entrada eliminada.'
+      : 'Entrada retirada del portal. Su borrador está disponible.';
+    ejecutar(() =>
+      actualizarPublicacion(
+        `/cms/entradas/${entrada.id}${eliminar ? '' : '/despublicar'}`,
+        entrada,
+        mensaje,
+        eliminar ? 'DELETE' : 'POST',
+      ),
+    );
+  }
+
+  function restaurarContenido(version) {
+    ejecutar(async () => {
+      const item = await consultarApi(`/cms/entradas/${entrada.id}/restaurar/${version}`, {
+        metodo: 'POST',
+        datos: { version: entrada.version },
+      });
+      seleccionar(item);
+      await cargar();
+      cambiarMensaje('Versión restaurada como borrador.');
+      tituloEditor.current?.focus();
+    });
+  }
+
   const publica = ['responsable', 'admin'].includes(sesion?.usuario?.rol);
-  const gestionaTaller = tipo === 'taller' && publica;
+  const publicado = Boolean(entrada?.publicado);
+  const fotoGuardada = entrada?.borrador.foto ?? '';
+  const cambiosPorPublicar = tipo !== 'taller' && hayCambiosContenidoPublico(entrada);
+  const publicacionPendiente = Boolean(
+    publica && contenido && contenido.revisionPortal !== contenido.revisionHtml,
+  );
+  const puedePublicar = publica && (!publicado || cambiosPorPublicar || modificado);
   const espacios = [
     ['ficha', 'Ficha'],
     ...(imagenTipos.includes(tipo) ? [['imagenes', 'Imágenes']] : []),
-    ...(gestionaTaller
-      ? [
-          ['inscripciones', 'Inscripciones'],
-          ['operacion', 'Operación'],
-        ]
-      : []),
-    ...(publica ? [['publicacion', 'Publicación']] : []),
-    ['historial', 'Historial'],
   ];
   const vistaActual =
     sesion?.local || sesion?.usuario?.rol === 'operador'
@@ -597,13 +646,17 @@ export function GestorContenido() {
     sesion?.local,
     vistaActual,
   ]);
-  function navegar(destino) {
+  function navegar(destino, taller = '') {
     if (destino === vistaActual) return;
     if (destino === 'talleres' && tipo !== 'taller') {
       if (!seleccionar(null, 'taller')) return;
     } else if (destino === 'contenido' && tipo === 'taller') {
       if (!seleccionar(null, 'area')) return;
-    } else if (!descartarInscripcion()) return;
+    } else if (tipo === 'taller' && editado.current) {
+      if (!window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?')) return;
+      editado.current = false;
+    }
+    if (destino === 'participantes') cambiarTallerParticipantes(taller);
     cambiarVista(destino);
     cambiarError('');
     cambiarMensaje('');
@@ -729,6 +782,7 @@ export function GestorContenido() {
           ejecutar={ejecutar}
           ocupado={ocupado}
           participantes={vistaActual === 'participantes'}
+          tallerInicial={tallerParticipantes}
         />
       ) : vistaActual === 'usuarios' ? (
         <UsuariosPanel ejecutar={ejecutar} ocupado={ocupado} avisar={cambiarMensaje} />
@@ -785,7 +839,9 @@ export function GestorContenido() {
                       <span>
                         {item.publicado ? 'Publicado' : 'Borrador'}
                         {item.publicado &&
-                        JSON.stringify(item.borrador) !== JSON.stringify(item.publicado)
+                        (item.tipo === 'taller'
+                          ? hayCambiosTallerPublico(item)
+                          : hayCambiosContenidoPublico(item))
                           ? ' · cambios pendientes'
                           : ''}
                       </span>
@@ -807,471 +863,392 @@ export function GestorContenido() {
                   ? 'Nuevo taller'
                   : `Nueva entrada · ${nombres[tipo]}`}
             </h2>
-            <nav className="cms-editor-navegacion" aria-label="Secciones de la entrada">
-              {espacios.map(([id, etiqueta]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={espacio === id && !previa ? undefined : 'secundario'}
-                  aria-current={espacio === id && !previa ? 'page' : undefined}
-                  disabled={ocupado}
-                  onClick={() => mostrarEspacio(id)}
-                >
-                  {etiqueta}
-                </button>
-              ))}
-            </nav>
-            {!previa && ['ficha', 'imagenes'].includes(espacio) && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  ejecutar(guardar);
+            {tipo === 'taller' && contenido && contenido.edicionUnificadaTalleres !== true && (
+              <p className="cms-error" role="alert">
+                El servidor usa la versión anterior. Actualízalo para guardar el taller y su
+                inscripción juntos.
+              </p>
+            )}
+            {tipo === 'taller' ? (
+              <EditorTaller
+                key={entrada ? `${entrada.id}-${entrada.version}` : 'nuevo-taller'}
+                entrada={entrada}
+                publica={publica}
+                ocupado={ocupado || contenido?.edicionUnificadaTalleres !== true}
+                ejecutar={ejecutar}
+                alEditar={(modificado) => (editado.current = modificado)}
+                alGuardar={async (item) => {
+                  editado.current = false;
+                  cambiarEntrada(item);
+                  await cargar();
                 }}
-              >
-                <h3>
-                  {espacio === 'ficha'
-                    ? tipo === 'taller'
-                      ? 'Ficha del taller'
-                      : 'Ficha de contenido'
-                    : 'Imágenes de la entrada'}
-                </h3>
-                {espacio === 'ficha' &&
-                  ['nombre', 'descripcion', ...(especificos[tipo] ?? [])].map((nombre) => {
-                    const valor = datos[nombre] ?? '';
-                    if (nombre === 'areaId')
-                      return (
-                        <label key={nombre}>
-                          {etiquetas[nombre]}
-                          <select value={valor} onChange={(e) => campo(nombre, e.target.value)}>
-                            <option value="">Galería general (sin área)</option>
-                            {contenido?.entradas
-                              .filter((e) => e.tipo === 'area')
-                              .map((area) => (
-                                <option key={area.id} value={area.id}>
-                                  {area.borrador.nombre}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                      );
-                    if (nombre === 'mostrarPrecio')
-                      return (
-                        <label className="cms-check" key={nombre}>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(valor)}
-                            onChange={(e) => campo(nombre, e.target.checked)}
-                          />
-                          {etiquetas[nombre]}
-                        </label>
-                      );
-                    if (nombre === 'areas')
-                      return (
-                        <fieldset key={nombre}>
-                          <legend>{etiquetas[nombre]}</legend>
-                          {contenido?.entradas
-                            .filter((e) => e.tipo === 'area')
-                            .map((area) => (
-                              <label className="cms-check" key={area.id}>
+                alActualizar={async (id) => {
+                  const actual = await cargar();
+                  editado.current = false;
+                  seleccionar(actual.entradas.find((e) => e.id === id) ?? null);
+                }}
+                alParticipantes={(id) => navegar('participantes', id)}
+                avisar={cambiarMensaje}
+                publicacionPendiente={publicacionPendiente}
+              />
+            ) : (
+              <div className="cms-contenido">
+                <AccionesContenido
+                  key={entrada?.id ?? tipo}
+                  entrada={entrada}
+                  publica={publica}
+                  pendiente={publicacionPendiente}
+                  ocupado={ocupado || Boolean(previa)}
+                  modificado={modificado}
+                  campos={['descripcion', ...(especificos[tipo] ?? []), 'alt'].map((clave) => [
+                    clave,
+                    etiquetas[clave].replace(' (una por línea)', ''),
+                  ])}
+                  areas={
+                    new Map(
+                      (contenido?.entradas ?? [])
+                        .filter((e) => e.tipo === 'area')
+                        .map((area) => [area.id, area.borrador.nombre]),
+                    )
+                  }
+                  restaurar={restaurarContenido}
+                  retirar={retirarContenido}
+                  regenerar={() =>
+                    ejecutar(() =>
+                      actualizarPublicacion('/cms/regenerar', null, 'Portal regenerado.'),
+                    )
+                  }
+                />
+                {espacios.length > 1 && (
+                  <nav className="cms-editor-navegacion" aria-label="Secciones de la entrada">
+                    {espacios.map(([id, etiqueta]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={espacio === id && !previa ? undefined : 'secundario'}
+                        aria-current={espacio === id && !previa ? 'page' : undefined}
+                        disabled={ocupado}
+                        onClick={() => mostrarEspacio(id)}
+                      >
+                        {etiqueta}
+                      </button>
+                    ))}
+                  </nav>
+                )}
+                {!previa && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (e.nativeEvent.submitter === botonPublicar.current && puedePublicar) {
+                        mostrarConfirmacion(true);
+                      } else if (!entrada || modificado) {
+                        ejecutar(async () => {
+                          await guardar();
+                          cerrarConfirmacion();
+                          cambiarMensaje('Borrador guardado.');
+                        });
+                      }
+                    }}
+                  >
+                    <h3>{espacio === 'ficha' ? 'Ficha de contenido' : 'Imágenes de la entrada'}</h3>
+                    <fieldset className="cms-contenido-campos" disabled={ocupado}>
+                      {espacio === 'ficha' &&
+                        ['nombre', 'descripcion', ...(especificos[tipo] ?? [])].map((nombre) => {
+                          const valor =
+                            datos[nombre] ?? (nombre === 'nombre' ? datos.titulo : '') ?? '';
+                          if (nombre === 'areaId')
+                            return (
+                              <label key={nombre}>
+                                {etiquetas[nombre]}
+                                <select
+                                  value={valor}
+                                  onChange={(e) => campo(nombre, e.target.value)}
+                                >
+                                  <option value="">Galería general (sin área)</option>
+                                  {contenido?.entradas
+                                    .filter((e) => e.tipo === 'area')
+                                    .map((area) => (
+                                      <option key={area.id} value={area.id}>
+                                        {area.borrador.nombre}
+                                      </option>
+                                    ))}
+                                </select>
+                              </label>
+                            );
+                          if (nombre === 'mostrarPrecio')
+                            return (
+                              <label className="cms-check" key={nombre}>
                                 <input
                                   type="checkbox"
-                                  checked={
-                                    (datos.areas ?? []).includes(area.id) ||
-                                    (datos.areas ?? []).includes(area.borrador.nombre)
-                                  }
+                                  checked={Boolean(valor)}
+                                  onChange={(e) => campo(nombre, e.target.checked)}
+                                />
+                                {etiquetas[nombre]}
+                              </label>
+                            );
+                          if (nombre === 'areas')
+                            return (
+                              <fieldset key={nombre}>
+                                <legend>{etiquetas[nombre]}</legend>
+                                {contenido?.entradas
+                                  .filter((e) => e.tipo === 'area')
+                                  .map((area) => (
+                                    <label className="cms-check" key={area.id}>
+                                      <input
+                                        type="checkbox"
+                                        checked={
+                                          (datos.areas ?? []).includes(area.id) ||
+                                          (datos.areas ?? []).includes(area.borrador.nombre)
+                                        }
+                                        onChange={(e) =>
+                                          campo(
+                                            'areas',
+                                            e.target.checked
+                                              ? [...(datos.areas ?? []), area.id]
+                                              : (datos.areas ?? []).filter(
+                                                  (id) =>
+                                                    id !== area.id && id !== area.borrador.nombre,
+                                                ),
+                                          )
+                                        }
+                                      />
+                                      {area.borrador.nombre}
+                                    </label>
+                                  ))}
+                              </fieldset>
+                            );
+                          const multilinea =
+                            listas.includes(nombre) ||
+                            ['descripcion', 'objetivo', 'requisitos'].includes(nombre);
+                          return (
+                            <label key={nombre} htmlFor={`cms-contenido-${nombre}`}>
+                              <span id={`cms-etiqueta-${nombre}`}>{etiquetas[nombre]}</span>
+                              {multilinea ? (
+                                <textarea
+                                  id={`cms-contenido-${nombre}`}
+                                  aria-labelledby={`cms-etiqueta-${nombre}`}
+                                  rows={4}
+                                  value={Array.isArray(valor) ? valor.join('\n') : valor}
+                                  maxLength={4000}
                                   onChange={(e) =>
                                     campo(
-                                      'areas',
-                                      e.target.checked
-                                        ? [...(datos.areas ?? []), area.id]
-                                        : (datos.areas ?? []).filter(
-                                            (id) => id !== area.id && id !== area.borrador.nombre,
-                                          ),
+                                      nombre,
+                                      listas.includes(nombre)
+                                        ? e.target.value.split('\n')
+                                        : e.target.value,
                                     )
                                   }
                                 />
-                                {area.borrador.nombre}
-                              </label>
-                            ))}
-                        </fieldset>
-                      );
-                    if (nombre === 'estadoTaller')
-                      if (entrada?.inscripcion)
-                        return (
-                          <p key={nombre}>
-                            {gestionaTaller
-                              ? 'El cupo y el periodo se gestionan en «Inscripciones» y el cierre del taller en «Operación».'
-                              : 'La cuenta responsable gestiona el estado y la disponibilidad del taller.'}
-                          </p>
-                        );
-                      else
-                        return (
-                          <label key={nombre}>
-                            {etiquetas[nombre]}
+                              ) : (
+                                <input
+                                  id={`cms-contenido-${nombre}`}
+                                  type={
+                                    ['inicio', 'fin', 'fecha'].includes(nombre)
+                                      ? 'date'
+                                      : nombre === 'correo'
+                                        ? 'email'
+                                        : nombre === 'precio'
+                                          ? 'number'
+                                          : 'text'
+                                  }
+                                  step={nombre === 'precio' ? '0.01' : undefined}
+                                  min={nombre === 'precio' ? 0 : undefined}
+                                  value={valor}
+                                  maxLength={nombre === 'nombre' ? 160 : 1000}
+                                  required={nombre === 'nombre'}
+                                  onChange={(e) => campo(nombre, e.target.value)}
+                                />
+                              )}
+                            </label>
+                          );
+                        })}
+                      {espacio === 'imagenes' && (
+                        <>
+                          <FotografiasEntrada
+                            guardada={entrada?.borrador}
+                            seleccion={datos}
+                            publicada={entrada?.publicado?.foto}
+                          />
+                          <label>
+                            Imagen asociada
                             <select
-                              value={valor || 'informativo'}
-                              onChange={(e) => campo(nombre, e.target.value)}
+                              value={datos.foto ?? ''}
+                              onChange={(e) => {
+                                const ruta = e.target.value;
+                                const medio = contenido?.medios.find((m) => m.ruta === ruta);
+                                campo('foto', ruta);
+                                campo(
+                                  'alt',
+                                  ruta && ruta === fotoGuardada
+                                    ? (entrada.borrador.alt ?? '')
+                                    : (medio?.alt ?? ''),
+                                );
+                              }}
                             >
-                              {[
-                                ['informativo', 'Información'],
-                                ['abierto', 'Convocatoria abierta'],
-                                ['cerrado', 'Cerrado'],
-                                ['concluido', 'Concluido'],
-                              ].map(([id, texto]) => (
-                                <option key={id} value={id}>
-                                  {texto}
+                              <option value="">Sin imagen</option>
+                              {fotoGuardada &&
+                                !contenido?.medios.some((m) => m.ruta === fotoGuardada) && (
+                                  <option value={fotoGuardada}>Fotografía actual</option>
+                                )}
+                              {contenido?.medios.map((m) => (
+                                <option key={m.id} value={m.ruta}>
+                                  {m.alt}
                                 </option>
                               ))}
                             </select>
                           </label>
-                        );
-                    const multilinea =
-                      listas.includes(nombre) ||
-                      ['descripcion', 'objetivo', 'requisitos'].includes(nombre);
-                    return (
-                      <label key={nombre}>
-                        {etiquetas[nombre]}
-                        {multilinea ? (
-                          <textarea
-                            rows={4}
-                            value={Array.isArray(valor) ? valor.join('\n') : valor}
-                            maxLength={4000}
-                            onChange={(e) =>
-                              campo(
-                                nombre,
-                                listas.includes(nombre)
-                                  ? e.target.value.split('\n')
-                                  : e.target.value,
-                              )
-                            }
+                          <label>
+                            Texto alternativo de esta imagen
+                            <input
+                              value={datos.alt ?? ''}
+                              maxLength={300}
+                              onChange={(e) => campo('alt', e.target.value)}
+                              required={Boolean(datos.foto)}
+                            />
+                          </label>
+                          <SubirImagen
+                            ejecutar={ejecutar}
+                            ocupado={ocupado}
+                            alSubir={async (medio) => {
+                              await cargar();
+                              campo('foto', medio.ruta);
+                              campo('alt', medio.alt);
+                              cambiarMensaje(
+                                'Imagen validada y comprimida. Guarda el borrador para asociarla.',
+                              );
+                            }}
                           />
-                        ) : (
+                        </>
+                      )}
+                      {espacio === 'ficha' && (
+                        <label>
+                          Orden en la lista
                           <input
-                            type={
-                              ['inicio', 'fin', 'fecha'].includes(nombre)
-                                ? 'date'
-                                : nombre === 'correo'
-                                  ? 'email'
-                                  : nombre === 'precio'
-                                    ? 'number'
-                                    : 'text'
-                            }
-                            step={nombre === 'precio' ? '0.01' : undefined}
-                            min={nombre === 'precio' ? 0 : undefined}
-                            value={valor}
-                            maxLength={nombre === 'nombre' ? 160 : 1000}
-                            required={nombre === 'nombre'}
-                            onChange={(e) => campo(nombre, e.target.value)}
+                            type="number"
+                            min={0}
+                            max={10000}
+                            value={orden}
+                            onChange={(e) => {
+                              cambiarOrden(e.target.value);
+                              cerrarConfirmacion();
+                            }}
                           />
+                        </label>
+                      )}
+                    </fieldset>
+                    <div className="cms-editor-pie">
+                      <p className="cms-editor-estado" role="status">
+                        <strong className={publicado ? 'cms-actualizado' : undefined}>
+                          {publicado ? 'Publicado' : entrada ? 'Borrador' : 'Nueva entrada'}
+                        </strong>
+                        <span>
+                          {modificado
+                            ? 'Cambios por guardar'
+                            : publicado
+                              ? cambiosPorPublicar
+                                ? 'Cambios pendientes de publicación'
+                                : publicacionPendiente
+                                  ? 'Actualización del portal pendiente'
+                                  : 'Al día'
+                              : entrada
+                                ? 'Pendiente de publicación'
+                                : 'Completa los datos para empezar'}
+                        </span>
+                      </p>
+                      <div className="cms-acciones">
+                        {(!entrada || modificado) && (
+                          <button
+                            type="submit"
+                            className={publica ? 'secundario' : undefined}
+                            disabled={ocupado}
+                          >
+                            Guardar borrador
+                          </button>
                         )}
-                      </label>
-                    );
-                  })}
-                {espacio === 'imagenes' && (
-                  <>
-                    <label>
-                      Imagen asociada
-                      <select
-                        value={datos.foto ?? ''}
-                        onChange={(e) => {
-                          const medio = contenido.medios.find((m) => m.ruta === e.target.value);
-                          campo('foto', e.target.value);
-                          if (medio) campo('alt', medio.alt);
-                        }}
-                      >
-                        <option value="">Sin imagen</option>
-                        {datos.foto && !contenido?.medios.some((m) => m.ruta === datos.foto) && (
-                          <option value={datos.foto}>Imagen actual del diseño</option>
+                        <button
+                          type="button"
+                          className="secundario"
+                          disabled={ocupado}
+                          onClick={() =>
+                            ejecutar(async () => {
+                              const html = await consultarApi('/cms/vista-previa', {
+                                metodo: 'POST',
+                                datos: { id: entrada?.id, tipo, datos, orden: Number(orden) },
+                              });
+                              cerrarConfirmacion();
+                              cambiarPrevia(html);
+                            })
+                          }
+                        >
+                          Vista previa
+                        </button>
+                        {puedePublicar && (
+                          <button type="submit" ref={botonPublicar} disabled={ocupado}>
+                            {publicado ? 'Publicar cambios' : 'Publicar entrada'}
+                          </button>
                         )}
-                        {contenido?.medios.map((m) => (
-                          <option key={m.id} value={m.ruta}>
-                            {m.alt}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Texto alternativo de esta imagen
-                      <input
-                        value={datos.alt ?? ''}
-                        maxLength={300}
-                        onChange={(e) => campo('alt', e.target.value)}
-                        required={Boolean(datos.foto)}
-                      />
-                    </label>
-                    <SubirImagen
-                      ejecutar={ejecutar}
-                      ocupado={ocupado}
-                      alSubir={async (medio) => {
-                        await cargar();
-                        campo('foto', medio.ruta);
-                        campo('alt', medio.alt);
-                        cambiarMensaje(
-                          'Imagen validada y comprimida. Guarda el borrador para asociarla.',
-                        );
-                      }}
-                    />
-                  </>
-                )}
-                {espacio === 'ficha' && (
-                  <label>
-                    Orden en la lista
-                    <input
-                      type="number"
-                      min={0}
-                      max={10000}
-                      value={orden}
-                      onChange={(e) => {
-                        cambiarOrden(e.target.value);
-                        editado.current = true;
-                      }}
-                    />
-                  </label>
-                )}
-                <div className="cms-acciones">
-                  <button disabled={ocupado}>Guardar borrador</button>
-                  <button
-                    type="button"
-                    className="secundario"
-                    disabled={ocupado}
-                    onClick={() =>
-                      ejecutar(async () => {
-                        const html = await consultarApi('/cms/vista-previa', {
-                          metodo: 'POST',
-                          datos: { id: entrada?.id, tipo, datos },
-                        });
-                        cambiarPrevia(html);
-                      })
-                    }
-                  >
-                    Vista previa
-                  </button>
-                </div>
-              </form>
-            )}
-            {espacio === 'publicacion' && (
-              <>
-                <h3>Publicación de la entrada</h3>
-                {!entrada && <p>Guarda el borrador desde «Ficha» para poder publicarlo.</p>}
-                {entrada && (
-                  <div>
-                    {tipo === 'taller' && entrada.inscripcion && (
-                      <label>
-                        Motivo de los cambios de fechas al publicar
-                        <input
-                          value={motivoFechas}
-                          onChange={(e) => cambiarMotivoFechas(e.target.value)}
-                          maxLength={500}
-                        />
-                      </label>
-                    )}
-                    <label className="cms-check">
-                      <input
-                        type="checkbox"
-                        checked={confirmar}
-                        onChange={(e) => confirmarRevision(e.target.checked)}
-                      />
-                      Revisé el texto, las imágenes y la información antes de publicar.
-                    </label>
-                    <div className="cms-acciones">
-                      <button
-                        type="button"
-                        disabled={ocupado || !confirmar || editado.current}
-                        onClick={() =>
-                          ejecutar(async () => {
-                            await consultarApi(`/cms/entradas/${entrada.id}/publicar`, {
-                              metodo: 'POST',
-                              datos: {
-                                version: entrada.version,
-                                confirmarRevision: true,
-                                motivo: motivoFechas,
-                              },
-                            });
-                            editado.current = false;
-                            const actual = await cargar();
-                            seleccionar(
-                              actual.entradas.find((e) => e.id === entrada.id),
-                              tipo,
-                              espacio,
-                            );
-                            cambiarMensaje(
-                              'Entrada publicada. El portal público ya está actualizado.',
-                            );
-                          })
-                        }
-                      >
-                        Publicar
-                      </button>
-                      <button
-                        type="button"
-                        className="secundario"
-                        disabled={ocupado || !entrada.publicado || editado.current}
-                        onClick={() =>
-                          ejecutar(async () => {
-                            await consultarApi(`/cms/entradas/${entrada.id}/despublicar`, {
-                              metodo: 'POST',
-                              datos: { version: entrada.version },
-                            });
-                            const actual = await cargar();
-                            seleccionar(
-                              actual.entradas.find((e) => e.id === entrada.id),
-                              tipo,
-                              espacio,
-                            );
-                            cambiarMensaje('La entrada ya no aparece en el portal.');
-                          })
-                        }
-                      >
-                        Despublicar
-                      </button>
-                      <button
-                        type="button"
-                        className="peligro"
-                        disabled={ocupado}
-                        onClick={() =>
-                          ejecutar(async () => {
-                            if (
-                              !window.confirm(
-                                '¿Eliminar esta entrada? Se conservará el registro de la acción en la bitácora.',
-                              )
-                            )
-                              return;
-                            await consultarApi(`/cms/entradas/${entrada.id}`, {
-                              metodo: 'DELETE',
-                              datos: { version: entrada.version },
-                            });
-                            editado.current = false;
-                            await cargar();
-                            seleccionar(null);
-                            cambiarMensaje('Entrada eliminada.');
-                          })
-                        }
-                      >
-                        Eliminar entrada
-                      </button>
+                      </div>
                     </div>
-                    {editado.current && <p>Guarda el borrador antes de publicar o despublicar.</p>}
-                  </div>
-                )}
-                <div className="cms-resumen">
-                  {contenido && (
-                    <span
-                      className={
-                        contenido.revisionPortal === contenido.revisionHtml
-                          ? 'cms-actualizado'
-                          : 'cms-pendiente'
-                      }
-                    >
-                      {contenido.revisionPortal === contenido.revisionHtml
-                        ? 'Portal actualizado'
-                        : 'Publicación pendiente'}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className="secundario"
-                    disabled={ocupado}
-                    onClick={() =>
-                      ejecutar(async () => {
-                        await consultarApi('/cms/regenerar', { metodo: 'POST' });
-                        const actual = await cargar();
-                        if (entrada && !editado.current)
-                          seleccionar(
-                            actual.entradas.find((e) => e.id === entrada.id),
-                            tipo,
-                            espacio,
-                          );
-                        cambiarMensaje('Portal regenerado.');
-                      })
-                    }
-                  >
-                    Regenerar portal
-                  </button>
-                </div>
-              </>
-            )}
-            {['inscripciones', 'operacion'].includes(espacio) && !entrada && (
-              <>
-                <h3>
-                  {espacio === 'inscripciones'
-                    ? 'Inscripciones del taller'
-                    : 'Operación del taller'}
-                </h3>
-                <p>Guarda el borrador desde «Ficha» para habilitar esta sección.</p>
-              </>
-            )}
-            {espacio === 'inscripciones' && entrada && (
-              <InscripcionesTaller
-                key={`${entrada.id}-${entrada.version}`}
-                entrada={entrada}
-                ejecutar={ejecutar}
-                ocupado={ocupado || editado.current}
-                alEditar={() => (inscripcionEditada.current = true)}
-                actualizar={actualizarTaller}
-              />
-            )}
-            {espacio === 'operacion' && entrada && (
-              <OperacionTaller
-                key={`${entrada.id}-${entrada.version}`}
-                entrada={entrada}
-                ejecutar={ejecutar}
-                ocupado={ocupado || editado.current}
-                actualizar={actualizarTaller}
-              />
-            )}
-            {['inscripciones', 'operacion', 'historial'].includes(espacio) &&
-              entrada &&
-              editado.current && (
-                <p>
-                  Guarda el borrador desde «Ficha»
-                  {imagenTipos.includes(tipo) ? ' o «Imágenes»' : ''} para continuar.
-                </p>
-              )}
-            {espacio === 'historial' && (
-              <>
-                <h3>Versiones anteriores</h3>
-                {entrada?.historial.length ? (
-                  <div className="cms-acciones">
-                    {entrada.historial.map((v) => (
-                      <button
-                        type="button"
-                        className="secundario"
-                        disabled={ocupado || editado.current}
-                        key={v.version}
-                        onClick={() =>
-                          ejecutar(async () => {
-                            const item = await consultarApi(
-                              `/cms/entradas/${entrada.id}/restaurar/${v.version}`,
-                              { metodo: 'POST', datos: { version: entrada.version } },
-                            );
-                            editado.current = false;
-                            await cargar();
-                            seleccionar(item);
-                            cambiarMensaje('Versión restaurada como borrador.');
-                          })
-                        }
+                    {confirmando && puedePublicar && (
+                      <section
+                        className="cms-editor-confirmacion"
+                        aria-labelledby="cms-confirmar-contenido"
                       >
-                        Restaurar versión {v.version}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p>Esta entrada todavía no tiene versiones anteriores.</p>
+                        <h3 id="cms-confirmar-contenido" tabIndex={-1} ref={confirmacion}>
+                          Confirmar publicación
+                        </h3>
+                        <p>
+                          {publicado
+                            ? 'El portal se actualizará con estos cambios.'
+                            : 'Esta entrada será visible en el portal público.'}
+                        </p>
+                        <label className="cms-check">
+                          <input
+                            type="checkbox"
+                            checked={confirmar}
+                            disabled={ocupado}
+                            onChange={(e) => confirmarRevision(e.target.checked)}
+                          />
+                          Revisé el texto, las imágenes y la información antes de publicar.
+                        </label>
+                        <div className="cms-acciones">
+                          <button
+                            type="button"
+                            disabled={ocupado || !confirmar}
+                            onClick={() => ejecutar(publicarContenido)}
+                          >
+                            Confirmar publicación
+                          </button>
+                          <button
+                            type="button"
+                            className="secundario"
+                            disabled={ocupado}
+                            onClick={() => {
+                              cerrarConfirmacion();
+                              botonPublicar.current?.focus();
+                            }}
+                          >
+                            Volver a los datos
+                          </button>
+                        </div>
+                      </section>
+                    )}
+                  </form>
                 )}
-              </>
-            )}
-            {previa && (
-              <section className="cms-previa">
-                <h3>Vista previa · sin publicar</h3>
-                <button type="button" className="secundario" onClick={() => cambiarPrevia('')}>
-                  Cerrar vista previa
-                </button>
-                <iframe
-                  title="Vista previa del portal"
-                  srcDoc={previa}
-                  sandbox="allow-same-origin"
-                />
-              </section>
+                {previa && (
+                  <section className="cms-previa">
+                    <h3>Vista previa · sin publicar</h3>
+                    <button type="button" className="secundario" onClick={() => cambiarPrevia('')}>
+                      Cerrar vista previa
+                    </button>
+                    <iframe
+                      title="Vista previa del portal"
+                      srcDoc={previa}
+                      sandbox="allow-same-origin"
+                    />
+                  </section>
+                )}
+              </div>
             )}
           </section>
         </div>

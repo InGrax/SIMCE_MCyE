@@ -57,6 +57,8 @@ const campos = [
   'inicio',
   'fin',
   'estadoTaller',
+  'sede',
+  'temario',
   'precio',
   'mostrarPrecio',
   'costo',
@@ -108,7 +110,11 @@ export function validarContenido(tipo, datos) {
     } else
       resultado[campo] = texto(
         valor,
-        campo === 'descripcion' || campo === 'objetivo' ? 4000 : 1000,
+        ['descripcion', 'objetivo', 'temario'].includes(campo)
+          ? 4000
+          : campo === 'sede'
+            ? 300
+            : 1000,
       );
   }
   if (!(resultado.nombre || resultado.titulo))
@@ -333,12 +339,16 @@ export function validarAsociacionGaleria(estado, tipo, datos, publicar = false) 
     );
 }
 
+function compararOrdenPublicado(a, b) {
+  return (a.ordenPublicado ?? a.orden ?? 0) - (b.ordenPublicado ?? b.orden ?? 0);
+}
+
 export function proyectarPortal(estado) {
   const contenido = { revision: estado.revisionPortal, avisoInteres: estado.avisoInteres ?? null };
   for (const [tipo, lista] of Object.entries(listas))
     contenido[lista] = estado.entradas
       .filter((e) => e.tipo === tipo && e.publicado)
-      .sort((a, b) => a.orden - b.orden)
+      .sort(compararOrdenPublicado)
       .map((e) => {
         const datos = { ...e.publicado, id: e.id };
         if (tipo === 'producto' && !datos.mostrarPrecio) delete datos.precio;
@@ -352,6 +362,7 @@ export function proyectarPortal(estado) {
   contenido.avisoTalleres = estado.avisoTalleres ?? null;
   contenido.avisos = estado.entradas
     .filter((e) => e.tipo === 'aviso' && e.publicado)
+    .sort(compararOrdenPublicado)
     .map((e) => ({ ...e.publicado, id: e.id }));
   return contenido;
 }

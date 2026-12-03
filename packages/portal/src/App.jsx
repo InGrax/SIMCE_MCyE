@@ -1098,6 +1098,12 @@ function Talleres() {
                 )}
                 {t.requisitos && <p>Requisitos: {t.requisitos}</p>}
                 {t.costo && <p>Costo indicativo: {t.costo}</p>}
+                {(!t.inscripcion || t.inscripcion.activa === false) && (
+                  <>
+                    {t.sede && <p>Sede: {t.sede}</p>}
+                    {t.temario && <p className="taller-temario">{t.temario}</p>}
+                  </>
+                )}
                 <InscripcionTaller taller={t} />
                 <ConsultaTaller taller={t} />
               </article>

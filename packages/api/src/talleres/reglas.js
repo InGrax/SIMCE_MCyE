@@ -15,7 +15,11 @@ export function proyectarTaller(estado, taller, ahora = new Date()) {
   const configuracion = taller.inscripcion;
   const ocupadas = plazasOcupadas(estado, taller.id);
   let estadoInscripcion = 'cerrada';
-  if (configuracion?.estado === 'programado' && taller.publicado) {
+  if (
+    configuracion?.estado === 'programado' &&
+    configuracion.activa !== false &&
+    taller.publicado
+  ) {
     if (ahora < new Date(configuracion.apertura)) estadoInscripcion = 'proximamente';
     else if (ahora < new Date(configuracion.cierre))
       estadoInscripcion = ocupadas < configuracion.cupo ? 'abierta' : 'cupo_lleno';

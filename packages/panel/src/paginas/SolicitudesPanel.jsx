@@ -10,12 +10,12 @@ import {
 
 const titulos = { consultas: 'Consultas de talleres', intereses: 'Servicio social' };
 
-export function SolicitudesPanel({ ejecutar, ocupado, participantes = false }) {
+export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tallerInicial = '' }) {
   const [datos, cambiarDatos] = useState(null);
   const [error, cambiarError] = useState('');
   const [categoria, cambiarCategoria] = useState(participantes ? 'inscripciones' : 'consultas');
   const [busqueda, cambiarBusqueda] = useState('');
-  const [actividad, cambiarActividad] = useState('');
+  const [actividad, cambiarActividad] = useState(participantes ? tallerInicial : '');
   const [estado, cambiarEstado] = useState('');
   const [seleccion, seleccionar] = useState(null);
   const [detalleMovil, mostrarDetalle] = useState(false);

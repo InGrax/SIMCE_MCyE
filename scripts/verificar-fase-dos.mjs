@@ -112,62 +112,116 @@ try {
   await panel.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
   const navegacionPanel = panel.getByRole('navigation', { name: 'Navegación del panel' });
   await navegacionPanel.getByRole('button', { name: 'Talleres', exact: true }).click();
-  const seccionesEntrada = panel.getByRole('navigation', { name: 'Secciones de la entrada' });
-  const seccion = (name) => seccionesEntrada.getByRole('button', { name, exact: true });
-  await panel.getByLabel('Nombre o título').fill('Taller de elaboración de embutidos · prueba');
+  const nombreTaller = 'Taller de elaboración de embutidos · prueba';
+  assert.equal(await panel.getByLabel('Cupo', { exact: true }).count(), 0);
+  await panel.getByLabel('Nombre del taller', { exact: true }).fill(nombreTaller);
   await panel
     .getByLabel('Descripción', { exact: true })
     .fill('Convocatoria sintética para verificar la inscripción.');
-  await panel.getByLabel('Fecha de inicio', { exact: true }).fill('2099-11-10');
-  await panel.getByLabel('Fecha de conclusión', { exact: true }).fill('2099-11-11');
+  await panel.getByLabel('Fecha de inicio del evento', { exact: true }).fill('2099-11-10');
+  await panel.getByLabel('Fecha de conclusión del evento', { exact: true }).fill('2099-11-11');
+  await panel.getByLabel('Sede', { exact: true }).fill('Sala de pruebas del CEA');
+  await panel
+    .getByLabel('Temario', { exact: true })
+    .fill('Higiene y formulación.\nElaboración de embutidos.');
+  await panel.getByLabel('Aceptar inscripciones en línea', { exact: true }).check();
+  await panel.getByLabel('Cupo', { exact: true }).fill('1');
+  await panel.getByLabel('Apertura del registro', { exact: true }).fill('2020-01-01T09:00');
+  await panel.getByLabel('Cierre del registro', { exact: true }).fill('2019-11-09T18:00');
+  await panel.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
+  await panel.getByRole('alert').getByText('El cierre debe ser posterior a la apertura.').waitFor();
+  assert.equal(
+    (await almacen.leer()).entradas.some((e) => e.tipo === 'taller'),
+    false,
+  );
+  await panel.getByLabel('Cierre del registro', { exact: true }).fill('2099-11-09T18:00');
+  await panel.getByRole('button', { name: 'Vista previa', exact: true }).click();
+  await panel
+    .frameLocator('iframe[title="Vista previa del portal"]')
+    .getByRole('heading', { name: nombreTaller })
+    .waitFor();
+  assert.equal(
+    (await almacen.leer()).entradas.some((e) => e.tipo === 'taller'),
+    false,
+  );
+  await panel.getByRole('button', { name: 'Cerrar vista previa', exact: true }).click();
   await panel.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
   await panel
     .getByText('Borrador guardado. Los cambios aún no están publicados.', { exact: true })
     .waitFor();
-  assert.equal(await panel.getByLabel('Cupo', { exact: true }).count(), 0);
-  await seccion('Inscripciones').click();
-  assert.equal(await panel.getByLabel('Nombre o título').count(), 0);
-  assert.equal(await panel.getByRole('button', { name: 'Exportar CSV' }).count(), 0);
-  await panel.getByLabel('Sede', { exact: true }).fill('Borrador de sede');
-  panel.once('dialog', (dialog) => dialog.dismiss());
-  await seccion('Ficha').click();
-  assert.equal(await panel.getByLabel('Sede', { exact: true }).inputValue(), 'Borrador de sede');
-  panel.once('dialog', (dialog) => dialog.accept());
-  await seccion('Ficha').click();
-  await seccion('Inscripciones').click();
-  assert.equal(await panel.getByLabel('Sede', { exact: true }).inputValue(), '');
-  await panel
-    .getByLabel('Contenido temático', { exact: true })
-    .fill('Higiene y formulación.\nElaboración de embutidos.');
-  await panel.getByLabel('Sede', { exact: true }).fill('Sala de pruebas del CEA');
-  await panel.getByLabel('Cupo', { exact: true }).fill('1');
-  await panel.getByLabel('Apertura de inscripción', { exact: true }).fill('2020-01-01T09:00');
-  await panel.getByLabel('Cierre de inscripción', { exact: true }).fill('2099-11-09T18:00');
-  await panel.getByRole('button', { name: 'Guardar inscripción', exact: true }).click();
-  await panel.getByText('Inscripción del taller actualizada.', { exact: true }).waitFor();
-  assert.equal(await seccion('Inscripciones').getAttribute('aria-current'), 'page');
-  await axe(panel, 'Configuración de inscripciones escritorio');
+  const borrador = (await almacen.leer()).entradas.find((e) => e.tipo === 'taller');
+  assert.equal(borrador.version, 1);
+  assert.equal(borrador.borrador.inscripcion.cupo, 1);
+  assert.equal(borrador.borrador.sede, 'Sala de pruebas del CEA');
+  assert.equal(borrador.publicado, null);
+  assert.equal(borrador.inscripcion, undefined);
+  await panel.getByText('Gestionar taller', { exact: true }).waitFor();
+  await axe(panel, 'Datos del taller e inscripciones en escritorio');
   await panel.screenshot({ path: join(artefactos, 'configuracion-inscripciones.png') });
   await panel.setViewportSize({ width: 390, height: 844 });
   assert.equal(
     await panel.evaluate(() => document.documentElement.scrollWidth > innerWidth),
     false,
   );
-  await axe(panel, 'Configuración de inscripciones móvil');
+  await axe(panel, 'Datos del taller e inscripciones en móvil');
   await panel.screenshot({
     path: join(artefactos, 'configuracion-inscripciones-movil.png'),
     fullPage: true,
   });
   await panel.setViewportSize({ width: 1440, height: 1000 });
-  await seccion('Publicación').click();
+  await panel.getByRole('button', { name: 'Publicar taller', exact: true }).click();
+  const confirmar = panel.getByRole('button', { name: 'Confirmar publicación', exact: true });
+  assert.ok(await confirmar.isDisabled());
+  await panel.getByLabel('Revisé los datos del taller antes de publicar.', { exact: true }).check();
+  await confirmar.click();
   await panel
-    .getByLabel('Revisé el texto, las imágenes y la información antes de publicar.')
-    .check();
-  await panel.getByRole('button', { name: 'Publicar', exact: true }).click();
-  await panel
-    .getByText('Entrada publicada. El portal público ya está actualizado.', { exact: true })
+    .getByText('Taller publicado. El portal público ya está actualizado.', { exact: true })
     .waitFor();
-  reporte.flujo.push('Crear, configurar y publicar un taller desde el panel');
+  reporte.flujo.push(
+    'Crear y guardar taller e inscripción juntos, previsualizar y confirmar la publicación',
+  );
+  const estadoFicha = panel.locator('.cms-taller-estado');
+  await estadoFicha.getByText('Al día', { exact: true }).waitFor();
+  assert.equal(await panel.getByRole('button', { name: /^Publicar (taller|cambios)$/ }).count(), 0);
+  assert.equal(
+    await panel.getByRole('button', { name: 'Guardar borrador', exact: true }).count(),
+    0,
+  );
+  const cupoTaller = panel.getByLabel('Cupo', { exact: true });
+  await cupoTaller.fill('2');
+  await panel.getByRole('button', { name: 'Publicar cambios', exact: true }).waitFor();
+  await cupoTaller.fill('1');
+  await estadoFicha.getByText('Al día', { exact: true }).waitFor();
+  assert.equal(
+    await panel.getByRole('button', { name: 'Publicar cambios', exact: true }).count(),
+    0,
+  );
+  await panel.getByLabel('Sede', { exact: true }).fill('Sala temporal del borrador');
+  await panel.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
+  await estadoFicha.getByText('Cambios pendientes de publicación', { exact: true }).waitFor();
+  await panel.getByText('Acciones del taller', { exact: true }).click();
+  await panel.getByRole('button', { name: 'Historial', exact: true }).click();
+  const versionAnterior = panel.locator('.cms-taller-version').first();
+  await versionAnterior.getByText(/Archivada el/).waitFor();
+  await versionAnterior.locator('summary').click();
+  await versionAnterior.getByText('Sala de pruebas del CEA', { exact: true }).waitFor();
+  await versionAnterior.getByText(/Cupo de 1/).waitFor();
+  await axe(panel, 'Historial de versiones del taller');
+  await panel.screenshot({ path: join(artefactos, 'historial-taller.png') });
+  await versionAnterior.getByRole('button', { name: /Restaurar versión .* como borrador/ }).click();
+  await panel.getByText('Versión restaurada como borrador.', { exact: true }).waitFor();
+  await estadoFicha.getByText('Al día', { exact: true }).waitFor();
+  await panel
+    .getByLabel('Descripción', { exact: true })
+    .fill('Convocatoria sintética ya revisada.');
+  await panel.getByRole('button', { name: 'Publicar cambios', exact: true }).click();
+  await panel.getByLabel('Revisé los datos del taller antes de publicar.', { exact: true }).check();
+  await confirmar.click();
+  await panel.getByText('Cambios publicados en el portal.', { exact: true }).waitFor();
+  await estadoFicha.getByText('Al día', { exact: true }).waitFor();
+  reporte.flujo.push(
+    'Distinguir cambios reales, consultar una versión, restaurarla y publicar cambios',
+  );
   const taller = (await almacen.leer()).entradas.find((e) => e.tipo === 'taller');
   const pagina = await contexto.newPage();
   pagina.on('pageerror', (e) => reporte.errores.push(e.message));
@@ -704,15 +758,26 @@ try {
   await pagina.getByText('Cupo agotado.', { exact: true }).waitFor();
   assert.equal(await pagina.locator('.formulario-inscripcion').count(), 0);
   await navegacionPanel.getByRole('button', { name: 'Talleres', exact: true }).click();
-  await seccion('Operación').click();
-  assert.equal(await panel.getByLabel('Cupo', { exact: true }).count(), 0);
+  await panel.getByText('Gestionar taller', { exact: true }).click();
+  assert.equal(await panel.getByLabel('Cupo', { exact: true }).inputValue(), '1');
+  await panel.getByRole('heading', { name: 'Descargar lista de inscritos', exact: true }).waitFor();
+  await panel.getByRole('heading', { name: 'Cierre del taller', exact: true }).waitFor();
+  await axe(panel, 'Acciones de gestión del taller');
+  await panel.screenshot({ path: join(artefactos, 'gestionar-taller.png') });
   for (const formato of ['CSV', 'PDF']) {
     const descarga = panel.waitForEvent('download');
-    await panel.getByRole('button', { name: `Exportar ${formato}`, exact: true }).click();
+    await panel.getByRole('button', { name: new RegExp(`^${formato} ·`) }).click();
     await (await descarga).saveAs(join(artefactos, `asistentes.${formato.toLowerCase()}`));
   }
   assert.ok((await readFile(join(artefactos, 'asistentes.csv'), 'utf8')).includes('María López'));
-  await navegacionPanel.getByRole('button', { name: 'Participantes', exact: true }).click();
+  await panel.getByRole('button', { name: 'Ver participantes', exact: true }).click();
+  assert.equal(
+    await panel
+      .getByRole('group', { name: 'Filtros de participantes' })
+      .getByLabel('Taller')
+      .inputValue(),
+    taller.id,
+  );
   const fichaInscripcion = solicitudesPanel.locator('.cms-bandeja-detalle');
   await fichaInscripcion
     .getByRole('heading', { name: 'María López de la Cruz', exact: true })
@@ -788,6 +853,33 @@ try {
     .waitFor();
   assert.equal(await pagina.locator('.formulario-inscripcion').count(), 0);
   reporte.flujo.push('Formulario ausente al retirar el aviso autorizado');
+  await navegacionPanel.getByRole('button', { name: 'Talleres', exact: true }).click();
+  await panel.getByRole('button', { name: 'Crear taller', exact: true }).click();
+  const nombreDirecto = 'Taller informativo de prueba';
+  await panel.getByLabel('Nombre del taller', { exact: true }).fill(nombreDirecto);
+  await panel.getByLabel('Descripción', { exact: true }).fill('Taller sin registro en línea.');
+  await panel.getByRole('button', { name: 'Publicar taller', exact: true }).click();
+  await panel.getByLabel('Revisé los datos del taller antes de publicar.', { exact: true }).check();
+  await panel.getByRole('button', { name: 'Confirmar publicación', exact: true }).click();
+  await panel
+    .getByText('Taller publicado. El portal público ya está actualizado.', { exact: true })
+    .waitFor();
+  assert.ok((await almacen.leer()).entradas.some((e) => e.publicado?.nombre === nombreDirecto));
+  const abrirAcciones = () => panel.getByText('Acciones del taller', { exact: true }).click();
+  await abrirAcciones();
+  await panel.getByRole('button', { name: 'Historial', exact: true }).click();
+  await panel.getByRole('heading', { name: 'Versiones anteriores', exact: true }).waitFor();
+  await panel.getByRole('button', { name: 'Despublicar', exact: true }).click();
+  await panel.getByText('El taller ya no aparece en el portal.', { exact: true }).waitFor();
+  await abrirAcciones();
+  panel.once('dialog', (dialog) => dialog.accept());
+  await panel.getByRole('button', { name: 'Eliminar taller', exact: true }).click();
+  await panel.getByText('Taller eliminado.', { exact: true }).waitFor();
+  assert.equal(
+    (await almacen.leer()).entradas.some((e) => e.borrador.nombre === nombreDirecto),
+    false,
+  );
+  reporte.flujo.push('Publicar directamente desde los datos y usar el menú de acciones del taller');
   assert.deepEqual(reporte.errores, []);
   reporte.resultado = 'Aprobado';
   console.log(

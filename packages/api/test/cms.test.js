@@ -102,6 +102,33 @@ describe('gestión de contenido y sesiones', () => {
     expect(publico.body.avisos[0].nombre).toBe('Aviso de prueba');
     expect(JSON.stringify(publico.body)).not.toContain('Texto aún sin publicar');
   });
+  it('mantiene el orden de avisos publicado hasta confirmar el orden del borrador', async () => {
+    const primero = await nuevo();
+    const segundo = await nuevo();
+    for (const entrada of [primero, segundo])
+      await api('responsable', 'post', `/cms/entradas/${entrada.id}/publicar`, {
+        version: 1,
+        confirmarRevision: true,
+      }).then((r) => expect(r.status).toBe(200));
+    const borrador = await api('editor', 'put', `/cms/entradas/${primero.id}`, {
+      version: 2,
+      datos: primero.borrador,
+      orden: segundo.orden + 1,
+    });
+    expect(borrador.status).toBe(200);
+    expect(borrador.body.ordenPublicado).toBe(primero.orden);
+    expect(borrador.body.historial[0]).toMatchObject({ orden: primero.orden });
+    const idsPublicados = async () => {
+      const publico = await request(app).get('/api/v1/publico/contenido').expect(200);
+      return publico.body.avisos.map(({ id }) => id);
+    };
+    expect(await idsPublicados()).toEqual([primero.id, segundo.id]);
+    await api('responsable', 'post', `/cms/entradas/${primero.id}/publicar`, {
+      version: borrador.body.version,
+      confirmarRevision: true,
+    }).then((r) => expect(r.status).toBe(200));
+    expect(await idsPublicados()).toEqual([segundo.id, primero.id]);
+  });
   it('deniega sin sesión, a operadores y a editores en cada acción reservada', async () => {
     const entrada = await nuevo();
     await request(app).get('/api/v1/cms/entradas').expect(401);
@@ -282,6 +309,13 @@ describe('gestión de contenido y sesiones', () => {
       .expect(201);
     expect(subida.body).toMatchObject({ ancho: 50, alto: 40 });
     await request(app).get(subida.body.ruta).expect(404);
+    const vistaPanel = `/cms${subida.body.ruta}`;
+    await request(app).get(`/api/v1${vistaPanel}`).expect(401);
+    expect((await api('operador', 'get', vistaPanel)).status).toBe(403);
+    const privada = await api('editor', 'get', vistaPanel);
+    expect(privada.status).toBe(200);
+    expect(privada.headers['cache-control']).toBe('no-store');
+    expect(privada.headers['content-type']).toContain('image/webp');
     const producto = await api('editor', 'post', '/cms/entradas', {
       tipo: 'producto',
       datos: {

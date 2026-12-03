@@ -232,6 +232,7 @@ try {
   await seccion('Imágenes').click();
   await pagina.getByRole('heading', { name: 'Imágenes de la entrada' }).waitFor();
   await pagina.getByLabel('Imagen asociada').waitFor();
+  await pagina.getByText('Esta entrada no tiene fotografía.', { exact: true }).waitFor();
   assert.equal(await pagina.getByLabel('Nombre o título', { exact: true }).count(), 0);
   await seccion('Ficha').click();
   assert.equal(
@@ -239,6 +240,52 @@ try {
     'Área de prueba',
   );
   pagina.once('dialog', (dialog) => dialog.accept());
+  await pagina.locator('.cms-entrada').filter({ hasText: 'Área de Rastro' }).click();
+  await seccion('Imágenes').click();
+  const fotoActual = pagina
+    .getByRole('figure')
+    .filter({ hasText: 'Fotografía actual' })
+    .getByRole('img');
+  await fotoActual.evaluate((imagen) => imagen.decode());
+  assert.match(await fotoActual.getAttribute('src'), /\/figma\/BioseguridadRastros31\.png$/);
+  await pagina.getByLabel('Imagen asociada').selectOption('');
+  await pagina.getByText('Sin fotografía seleccionada.').waitFor();
+  await pagina.getByLabel('Imagen asociada').selectOption({ label: 'Fotografía actual' });
+  await pagina.getByText('Selección sin guardar').waitFor({ state: 'hidden' });
+  assert.equal(
+    await pagina.getByLabel('Texto alternativo de esta imagen').inputValue(),
+    'Imagen de referencia: Área de Rastro',
+  );
+
+  await pagina.getByText('Subir y recortar una imagen', { exact: true }).click();
+  await pagina
+    .locator('.cms-medios input[type="file"]')
+    .setInputFiles(join(carpetaPortal, 'figma', 'Saladespiec2E495X4001.png'));
+  await pagina.getByLabel('Texto alternativo', { exact: true }).fill('Fotografía de reemplazo');
+  await pagina.getByRole('button', { name: 'Subir imagen', exact: true }).click();
+  const reemplazo = pagina
+    .getByRole('figure')
+    .filter({ hasText: 'Selección sin guardar' })
+    .getByRole('img', { name: 'Fotografía de reemplazo' });
+  await reemplazo.evaluate((imagen) => imagen.decode());
+  assert.match(await reemplazo.getAttribute('src'), /^blob:/);
+  assert.equal(await fotoActual.isVisible(), true);
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await axe('Fotografías de Contenido en móvil');
+  assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await pagina.setViewportSize({ width: 1440, height: 1000 });
+  const rutaReemplazo = await pagina.getByLabel('Imagen asociada').inputValue();
+  await pagina.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
+  await pagina.getByRole('status').filter({ hasText: 'Borrador guardado' }).waitFor();
+  await seccion('Ficha').click();
+  await seccion('Imágenes').click();
+  await fotoActual.evaluate((imagen) => imagen.decode());
+  assert.equal(await fotoActual.getAttribute('alt'), 'Fotografía de reemplazo');
+  assert.equal((await fetch(`${origen}${rutaReemplazo}`)).status, 404);
+  reporte.flujo.push(
+    'Mostrar la fotografía actual, comparar un reemplazo y ver el borrador privado',
+  );
+
   await pagina.getByLabel('Tipo de contenido').selectOption('aviso');
   const titulo = `Aviso técnico ${randomUUID().slice(0, 8)}`;
   await pagina.getByLabel('Nombre o título', { exact: true }).fill(titulo);
@@ -256,12 +303,24 @@ try {
   await pagina.frameLocator('iframe').getByRole('heading', { name: titulo, exact: true }).waitFor();
   assert.equal(await pagina.getByLabel('Nombre o título').count(), 0);
   await pagina.getByRole('button', { name: 'Cerrar vista previa', exact: true }).click();
-  await seccion('Publicación').click();
-  await pagina
-    .getByLabel('Revisé el texto, las imágenes y la información antes de publicar.')
-    .check();
-  await pagina.getByRole('button', { name: 'Publicar', exact: true }).click();
+  const estadoFicha = pagina.locator('.cms-editor-estado');
+  const botonEntrada = (name) => pagina.getByRole('button', { name, exact: true });
+  const confirmarContenido = async (accion) => {
+    await botonEntrada(accion).click();
+    await pagina.getByRole('heading', { name: 'Confirmar publicación', exact: true }).waitFor();
+    const confirmacion = botonEntrada('Confirmar publicación');
+    assert.equal(await confirmacion.isDisabled(), true);
+    await pagina
+      .getByLabel('Revisé el texto, las imágenes y la información antes de publicar.')
+      .check();
+    await confirmacion.click();
+  };
+  await confirmarContenido('Publicar entrada');
   await pagina.getByRole('status').filter({ hasText: 'Entrada publicada' }).waitFor();
+  assert.match(await estadoFicha.innerText(), /Publicado\s+Al día/);
+  assert.equal(await botonEntrada('Publicar entrada').count(), 0);
+  assert.equal(await botonEntrada('Publicar cambios').count(), 0);
+  assert.equal(await botonEntrada('Guardar borrador').count(), 0);
   assert.ok((await (await fetch(`${origen}/`)).text()).includes(titulo));
   const sinJs = await browser.newPage({ javaScriptEnabled: false });
   await sinJs.goto(origen);
@@ -269,31 +328,71 @@ try {
   await sinJs.locator('.area-galeria summary').first().click();
   assert.ok((await sinJs.locator('.area-galeria[open] figure').count()) > 0);
   await sinJs.close();
+  const descripcion = pagina.getByRole('textbox', { name: 'Descripción', exact: true });
+  await descripcion.fill('Tercera versión del aviso de prueba.');
+  await botonEntrada('Publicar cambios').waitFor();
+  await descripcion.fill('Segunda versión del aviso de prueba.');
+  assert.equal(await botonEntrada('Publicar cambios').count(), 0);
+  await descripcion.fill('Tercera versión del aviso de prueba.');
+  await confirmarContenido('Publicar cambios');
+  await pagina.getByRole('status').filter({ hasText: 'Cambios publicados' }).waitFor();
+  assert.match(await (await fetch(`${origen}/`)).text(), /Tercera versión del aviso de prueba/);
+  await pagina.getByLabel('Orden en la lista').fill('6');
+  await botonEntrada('Guardar borrador').click();
+  await pagina.getByRole('status').filter({ hasText: 'Borrador guardado' }).waitFor();
+  assert.match(await estadoFicha.innerText(), /Cambios pendientes de publicación/);
+  await confirmarContenido('Publicar cambios');
+  await pagina.getByRole('status').filter({ hasText: 'Cambios publicados' }).waitFor();
+  assert.match(await estadoFicha.innerText(), /Publicado\s+Al día/);
+
+  await pagina.getByText('Acciones de la entrada', { exact: true }).click();
   const htmlPublicado = await (await fetch(`${origen}/`)).text();
   falloRegeneracion = true;
-  await pagina.getByRole('button', { name: 'Despublicar', exact: true }).click();
+  pagina.once('dialog', (dialog) => dialog.accept());
+  await botonEntrada('Despublicar').click();
   await pagina.getByText(/El cambio quedó guardado, pero el portal no se actualizó/).waitFor();
   assert.equal(await (await fetch(`${origen}/`)).text(), htmlPublicado);
   falloRegeneracion = false;
   await pagina.getByRole('button', { name: 'Regenerar portal', exact: true }).click();
   await pagina.getByRole('status').filter({ hasText: 'Portal regenerado' }).waitFor();
   assert.ok(!(await (await fetch(`${origen}/`)).text()).includes(titulo));
-  await seccion('Historial').click();
-  assert.equal(await pagina.getByRole('button', { name: 'Publicar', exact: true }).count(), 0);
-  await pagina
-    .getByRole('button', { name: /Restaurar versión/ })
-    .first()
-    .click();
+  assert.equal(await botonEntrada('Despublicar').count(), 0);
+  assert.equal(await botonEntrada('Regenerar portal').count(), 0);
+  await botonEntrada('Historial').click();
+  assert.equal(await botonEntrada('Publicar cambios').count(), 0);
+  const versionInicial = pagina.locator('.cms-editor-version').filter({
+    has: pagina.getByText('Versión 1', { exact: true }),
+  });
+  await versionInicial.getByText('Versión 1', { exact: true }).click();
+  await versionInicial.getByText('Archivada el').waitFor();
+  await versionInicial
+    .getByText('Contenido sintético para verificar el flujo de publicación.', { exact: true })
+    .waitFor();
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await axe('Historial de Contenido en móvil');
+  assert.ok(
+    await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    'El historial de Contenido cabe en el ancho del móvil',
+  );
+  await pagina.screenshot({
+    path: join(artefactos, 'historial-contenido-movil.png'),
+    fullPage: true,
+  });
+  await pagina.setViewportSize({ width: 1440, height: 1000 });
+  await botonEntrada('Restaurar versión 1 como borrador').click();
   await pagina.getByRole('status').filter({ hasText: 'Versión restaurada' }).waitFor();
   assert.equal(
     await pagina.getByLabel('Descripción').inputValue(),
     'Contenido sintético para verificar el flujo de publicación.',
   );
+  assert.equal(await pagina.getByLabel('Orden en la lista').inputValue(), '0');
   reporte.flujo.push(
     'Acceso y cambio inicial de contraseña',
     'Guardar borrador sin filtrarlo al visitante',
     'Vista previa privada',
     'Publicar y generar HTML legible sin JavaScript',
+    'Contenido oculta la publicación cuando está al día y publica cambios en una sola operación',
+    'Contenido identifica y restaura versiones de texto y orden como borrador',
     'CP-31: mantener el HTML previo si falla la despublicación y retirar el contenido al regenerar',
   );
   await pagina
@@ -301,26 +400,26 @@ try {
     .getByRole('button', { name: 'Talleres', exact: true })
     .click();
   const taller = `Taller de prueba ${randomUUID().slice(0, 8)}`;
-  await pagina.getByLabel('Nombre o título', { exact: true }).fill(taller);
+  await pagina.getByLabel('Nombre del taller', { exact: true }).fill(taller);
   await pagina
     .getByLabel('Descripción', { exact: true })
     .fill('Convocatoria sintética: no corresponde a un evento institucional.');
+  await pagina.getByText('Datos adicionales', { exact: true }).click();
   await pagina.getByLabel('Estado del taller').selectOption('abierto');
-  await pagina.getByLabel('Fecha de inicio').fill('2026-11-01');
-  await pagina.getByLabel('Fecha de conclusión').fill('2026-11-02');
+  await pagina.getByLabel('Fecha de inicio del evento').fill('2026-11-01');
+  await pagina.getByLabel('Fecha de conclusión del evento').fill('2026-11-02');
   await pagina.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
   await pagina.getByRole('status').filter({ hasText: 'Borrador guardado' }).waitFor();
-  await seccion('Publicación').click();
-  await pagina
-    .getByLabel('Revisé el texto, las imágenes y la información antes de publicar.')
-    .check();
-  await pagina.getByRole('button', { name: 'Publicar', exact: true }).click();
-  await pagina.getByRole('status').filter({ hasText: 'Entrada publicada' }).waitFor();
+  await pagina.getByRole('button', { name: 'Publicar taller', exact: true }).click();
+  await pagina.getByLabel('Revisé los datos del taller antes de publicar.').check();
+  await pagina.getByRole('button', { name: 'Confirmar publicación', exact: true }).click();
+  await pagina.getByRole('status').filter({ hasText: 'Taller publicado' }).waitFor();
   const publico = await contexto.newPage();
   await publico.goto(`${origen}/#talleres`);
   await publico.getByRole('heading', { name: taller, exact: true }).waitFor();
   assert.equal(await publico.getByText('Convocatoria abierta', { exact: true }).count(), 1);
   await publico.close();
+  await pagina.getByText('Acciones del taller', { exact: true }).click();
   await pagina.getByRole('button', { name: 'Despublicar', exact: true }).click();
   await pagina.getByRole('status').filter({ hasText: 'ya no aparece' }).waitFor();
   assert.ok(!(await (await fetch(`${origen}/`)).text()).includes(taller));
