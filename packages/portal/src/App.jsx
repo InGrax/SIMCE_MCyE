@@ -7,6 +7,7 @@ import {
   SeguimientoConsultaTaller,
 } from './ConsultaTaller.jsx';
 import { avisoPrivacidad } from './avisoPrivacidad.js';
+import { ArticuloAviso, AvisosEmergentes } from './AvisosEmergentes.jsx';
 import { esFotoRecortadaProducto, procesos, secciones } from './contenido.js';
 import { ContenidoPortal, useContenidoPortal } from './contextoContenido.jsx';
 import { Decoraciones, Etiqueta, Flecha, Imagen, Marca, Separador } from './componentes.jsx';
@@ -1056,7 +1057,7 @@ function Pie() {
 }
 
 function Talleres() {
-  const { talleres, avisos } = useContenidoPortal();
+  const { talleres, avisos, avisoEnPrevia } = useContenidoPortal();
   return (
     <section
       id="talleres"
@@ -1115,13 +1116,11 @@ function Talleres() {
           </p>
         )}
         <MisConsultasTaller tipo="INS" />
-        {avisos.map((aviso) => (
-          <article className="aviso" key={aviso.id}>
-            <h3>{aviso.nombre ?? aviso.titulo}</h3>
-            {aviso.fecha && <time dateTime={aviso.fecha}>{aviso.fecha}</time>}
-            <p>{aviso.descripcion}</p>
-          </article>
-        ))}
+        {avisos
+          .filter((aviso) => aviso.id !== avisoEnPrevia)
+          .map((aviso) => (
+            <ArticuloAviso className="aviso" aviso={aviso} key={aviso.id} />
+          ))}
       </div>
     </section>
   );
@@ -1166,6 +1165,7 @@ function PaginaPortal() {
         <Contacto />
       </main>
       <Pie />
+      <AvisosEmergentes destinoAlCerrar={contenido} />
     </>
   );
 }

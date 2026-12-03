@@ -566,18 +566,28 @@ export function GestorContenido() {
     const item = !entrada || modificado ? await guardar() : entrada;
     const mensaje = entrada?.publicado
       ? 'Cambios publicados en el portal.'
-      : 'Entrada publicada en el portal.';
+      : esAviso
+        ? 'Aviso publicado en el portal.'
+        : 'Entrada publicada en el portal.';
     await actualizarPublicacion(`/cms/entradas/${item.id}/publicar`, item, mensaje);
   }
 
   function retirarContenido(eliminar) {
     const confirmacion = eliminar
-      ? '¿Eliminar esta entrada y su historial? Esta acción es definitiva.'
-      : '¿Retirar esta entrada del portal público?';
+      ? esAviso
+        ? '¿Eliminar este aviso? Se borrará del portal y del panel.'
+        : '¿Eliminar esta entrada y su historial? Esta acción es definitiva.'
+      : esAviso
+        ? '¿Archivar este aviso? Dejará de aparecer en el portal.'
+        : '¿Retirar esta entrada del portal público?';
     if (!window.confirm(confirmacion)) return;
-    const mensaje = eliminar
-      ? 'Entrada eliminada.'
-      : 'Entrada retirada del portal. Su borrador está disponible.';
+    const mensaje = esAviso
+      ? eliminar
+        ? 'Aviso eliminado.'
+        : 'Aviso archivado. Su ficha sigue disponible en el panel.'
+      : eliminar
+        ? 'Entrada eliminada.'
+        : 'Entrada retirada del portal. Su borrador está disponible.';
     ejecutar(() =>
       actualizarPublicacion(
         `/cms/entradas/${entrada.id}${eliminar ? '' : '/despublicar'}`,
@@ -601,14 +611,18 @@ export function GestorContenido() {
     });
   }
 
-  const publica = ['responsable', 'admin'].includes(sesion?.usuario?.rol);
+  const administraAvisos = sesion?.usuario?.rol === 'admin';
+  const publica = administraAvisos || sesion?.usuario?.rol === 'responsable';
+  const esAviso = tipo === 'aviso';
+  const archivado = esAviso && Boolean(entrada?.archivadoEn);
   const publicado = Boolean(entrada?.publicado);
   const fotoGuardada = entrada?.borrador.foto ?? '';
   const cambiosPorPublicar = tipo !== 'taller' && hayCambiosContenidoPublico(entrada);
   const publicacionPendiente = Boolean(
     publica && contenido && contenido.revisionPortal !== contenido.revisionHtml,
   );
-  const puedePublicar = publica && (!publicado || cambiosPorPublicar || modificado);
+  const puedePublicar =
+    publica && (!archivado || administraAvisos) && (!publicado || cambiosPorPublicar || modificado);
   const espacios = [
     ['ficha', 'Ficha'],
     ...(imagenTipos.includes(tipo) ? [['imagenes', 'Imágenes']] : []),
@@ -837,7 +851,7 @@ export function GestorContenido() {
                     >
                       <strong>{item.borrador.nombre ?? item.borrador.titulo}</strong>
                       <span>
-                        {item.publicado ? 'Publicado' : 'Borrador'}
+                        {item.archivadoEn ? 'Archivado' : item.publicado ? 'Publicado' : 'Borrador'}
                         {item.publicado &&
                         (item.tipo === 'taller'
                           ? hayCambiosTallerPublico(item)
@@ -897,6 +911,7 @@ export function GestorContenido() {
                   key={entrada?.id ?? tipo}
                   entrada={entrada}
                   publica={publica}
+                  administra={administraAvisos}
                   pendiente={publicacionPendiente}
                   ocupado={ocupado || Boolean(previa)}
                   modificado={modificado}
@@ -1139,20 +1154,30 @@ export function GestorContenido() {
                     <div className="cms-editor-pie">
                       <p className="cms-editor-estado" role="status">
                         <strong className={publicado ? 'cms-actualizado' : undefined}>
-                          {publicado ? 'Publicado' : entrada ? 'Borrador' : 'Nueva entrada'}
+                          {archivado
+                            ? 'Archivado'
+                            : publicado
+                              ? 'Publicado'
+                              : entrada
+                                ? 'Borrador'
+                                : 'Nueva entrada'}
                         </strong>
                         <span>
                           {modificado
                             ? 'Cambios por guardar'
-                            : publicado
-                              ? cambiosPorPublicar
-                                ? 'Cambios pendientes de publicación'
-                                : publicacionPendiente
-                                  ? 'Actualización del portal pendiente'
-                                  : 'Al día'
-                              : entrada
-                                ? 'Pendiente de publicación'
-                                : 'Completa los datos para empezar'}
+                            : archivado
+                              ? publicacionPendiente
+                                ? 'Actualización del portal pendiente'
+                                : 'Fuera del portal'
+                              : publicado
+                                ? cambiosPorPublicar
+                                  ? 'Cambios pendientes de publicación'
+                                  : publicacionPendiente
+                                    ? 'Actualización del portal pendiente'
+                                    : 'Al día'
+                                : entrada
+                                  ? 'Pendiente de publicación'
+                                  : 'Completa los datos para empezar'}
                         </span>
                       </p>
                       <div className="cms-acciones">
@@ -1184,7 +1209,13 @@ export function GestorContenido() {
                         </button>
                         {puedePublicar && (
                           <button type="submit" ref={botonPublicar} disabled={ocupado}>
-                            {publicado ? 'Publicar cambios' : 'Publicar entrada'}
+                            {archivado
+                              ? 'Volver a publicar aviso'
+                              : publicado
+                                ? 'Publicar cambios'
+                                : esAviso
+                                  ? 'Publicar aviso'
+                                  : 'Publicar entrada'}
                           </button>
                         )}
                       </div>
@@ -1198,9 +1229,11 @@ export function GestorContenido() {
                           Confirmar publicación
                         </h3>
                         <p>
-                          {publicado
-                            ? 'El portal se actualizará con estos cambios.'
-                            : 'Esta entrada será visible en el portal público.'}
+                          {esAviso
+                            ? 'El aviso aparecerá al abrir el portal hasta que un administrador lo archive o lo elimine.'
+                            : publicado
+                              ? 'El portal se actualizará con estos cambios.'
+                              : 'Esta entrada será visible en el portal público.'}
                         </p>
                         <label className="cms-check">
                           <input

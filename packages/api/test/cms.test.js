@@ -172,21 +172,42 @@ describe('gestión de contenido y sesiones', () => {
       (r) => expect(r.status).toBe(422),
     );
   });
-  it('registra publicación, despublicación y eliminación sin datos de sesión en la bitácora', async () => {
+  it('reserva a administradores el archivo, la reactivación y la eliminación de avisos', async () => {
     const entrada = await nuevo();
-    await api('admin', 'post', `/cms/entradas/${entrada.id}/publicar`, {
+    const ruta = `/cms/entradas/${entrada.id}`;
+    await api('responsable', 'post', `${ruta}/publicar`, {
       version: 1,
       confirmarRevision: true,
     }).then((r) => expect(r.status).toBe(200));
-    await api('admin', 'post', `/cms/entradas/${entrada.id}/despublicar`, { version: 2 }).then(
-      (r) => expect(r.status).toBe(200),
+    await api('responsable', 'post', `${ruta}/despublicar`, { version: 2 }).then((r) =>
+      expect(r.status).toBe(403),
     );
-    await api('admin', 'delete', `/cms/entradas/${entrada.id}`, { version: 3 }).then((r) =>
+    await api('responsable', 'delete', ruta, { version: 2 }).then((r) =>
+      expect(r.status).toBe(403),
+    );
+    await api('admin', 'post', `${ruta}/despublicar`, { version: 2 }).then((r) =>
       expect(r.status).toBe(200),
     );
+    const archivado = (await almacen.leer()).entradas.find((e) => e.id === entrada.id);
+    expect(archivado).toMatchObject({
+      publicado: null,
+      borrador: entrada.borrador,
+      archivadoEn: expect.any(String),
+    });
+    expect((await request(app).get('/api/v1/publico/contenido')).body.avisos).toEqual([]);
+    const republicar = { version: 3, confirmarRevision: true };
+    await api('responsable', 'post', `${ruta}/publicar`, republicar).then((r) =>
+      expect(r.status).toBe(403),
+    );
+    await api('admin', 'post', `${ruta}/publicar`, republicar).then((r) =>
+      expect(r.status).toBe(200),
+    );
+    expect((await request(app).get('/api/v1/publico/contenido')).body.avisos).toHaveLength(1);
+    await api('admin', 'delete', ruta, { version: 4 }).then((r) => expect(r.status).toBe(200));
+    expect((await request(app).get('/api/v1/publico/contenido')).body.avisos).toEqual([]);
     const eventos = (await api('responsable', 'get', '/cms/auditoria')).body;
     expect(eventos.map((e) => e.accion)).toEqual(
-      expect.arrayContaining(['PUBLICAR', 'DESPUBLICAR', 'ELIMINAR']),
+      expect.arrayContaining(['PUBLICAR', 'ARCHIVAR_AVISO', 'ELIMINAR']),
     );
     expect(JSON.stringify(eventos)).not.toMatch(/hash|token|clave/);
   });

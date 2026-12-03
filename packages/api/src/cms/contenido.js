@@ -361,7 +361,7 @@ export function proyectarPortal(estado) {
     .map((e) => proyectarTaller(estado, e));
   contenido.avisoTalleres = estado.avisoTalleres ?? null;
   contenido.avisos = estado.entradas
-    .filter((e) => e.tipo === 'aviso' && e.publicado)
+    .filter((e) => e.tipo === 'aviso' && e.publicado && !e.archivadoEn)
     .sort(compararOrdenPublicado)
     .map((e) => ({ ...e.publicado, id: e.id }));
   return contenido;

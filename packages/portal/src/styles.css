@@ -142,6 +142,106 @@
   margin-top: 32px;
 }
 
+html:has(.avisos-emergentes:modal) {
+  overflow: hidden;
+}
+
+.avisos-emergentes {
+  position: fixed;
+  inset: 0;
+  width: min(38rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #cdbeb9;
+  border-radius: 1rem;
+  background: #fff;
+  color: #241815;
+  overflow: hidden;
+}
+
+.avisos-emergentes[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.avisos-emergentes::backdrop {
+  background: rgb(30 15 12 / 74%);
+}
+
+.avisos-emergentes-previa {
+  z-index: 100;
+  box-shadow: 0 0 0 100vmax rgb(30 15 12 / 74%);
+}
+
+.avisos-emergentes-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px clamp(16px, 4vw, 28px);
+  background: #541711;
+  color: white;
+}
+
+.avisos-emergentes-cabecera h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(1.125rem, 3vw, 1.375rem);
+  line-height: 1.2;
+}
+
+.avisos-emergentes-cabecera button {
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid #eab6ac;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+}
+
+.avisos-emergentes-cabecera button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+.avisos-emergentes-lista {
+  padding: 0 clamp(16px, 4vw, 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.avisos-emergentes-lista article {
+  padding-block: 20px;
+  overflow-wrap: anywhere;
+}
+
+.avisos-emergentes-lista article + article {
+  border-top: 1px solid #dfd3cf;
+}
+
+.avisos-emergentes-lista h3 {
+  margin: 0;
+  font-size: clamp(1.125rem, 4vw, 1.5rem);
+}
+
+.avisos-emergentes-lista time {
+  display: block;
+  margin-top: 8px;
+  color: #655550;
+}
+
+.avisos-emergentes-lista p,
+.aviso p {
+  white-space: pre-line;
+}
+
+.avisos-emergentes-lista p {
+  margin: 12px 0 0;
+  line-height: 1.6;
+}
+
 @font-face {
   font-family: 'SIMCE Sans';
   font-style: normal;

@@ -48,6 +48,15 @@ const version = (entrada, numero) => {
     );
 };
 
+function exigirAdministradorDelAviso(entrada, usuario) {
+  if (entrada.tipo === 'aviso' && usuario.rol !== 'admin')
+    throw new ErrorApi(
+      403,
+      'ACCESO_DENEGADO',
+      'Esta acción sobre un aviso requiere un administrador.',
+    );
+}
+
 function incorporarInscripcion(estado, entrada, inscripcion, usuario) {
   if (inscripcion === undefined) return;
   if (entrada.tipo !== 'taller')
@@ -366,6 +375,7 @@ export function crearRutasCms({
       );
     await almacen.cambiar((estado) => {
       const entrada = buscar(estado, req.params.id);
+      if (entrada.archivadoEn) exigirAdministradorDelAviso(entrada, req.usuario);
       version(entrada, req.body.version);
       validarPublicacion(entrada);
       if (entrada.tipo === 'taller') publicarInscripcionBorrador(estado, entrada, req.usuario);
@@ -386,6 +396,7 @@ export function crearRutasCms({
         });
       validarAsociacionGaleria(estado, entrada.tipo, entrada.borrador, true);
       entrada.publicado = structuredClone(entrada.borrador);
+      if (entrada.tipo === 'aviso') delete entrada.archivadoEn;
       if (entrada.tipo === 'taller')
         entrada.fechasPublicadas = { inicio: entrada.publicado.inicio, fin: entrada.publicado.fin };
       else entrada.ordenPublicado = entrada.orden;
@@ -399,6 +410,7 @@ export function crearRutasCms({
   router.post('/cms/entradas/:id/despublicar', auth.permitir(responsables), async (req, res) => {
     await almacen.cambiar((estado) => {
       const entrada = buscar(estado, req.params.id);
+      exigirAdministradorDelAviso(entrada, req.usuario);
       version(entrada, req.body.version);
       if (entrada.tipo === 'institucion')
         throw new ErrorApi(
@@ -408,6 +420,15 @@ export function crearRutasCms({
         );
       if (entrada.tipo === 'taller' && entrada.publicado)
         entrada.fechasPublicadas = { inicio: entrada.publicado.inicio, fin: entrada.publicado.fin };
+      if (entrada.tipo === 'aviso') {
+        if (!entrada.publicado)
+          throw new ErrorApi(
+            409,
+            'AVISO_NO_PUBLICADO',
+            'Solo se pueden archivar avisos publicados.',
+          );
+        entrada.archivadoEn = new Date().toISOString();
+      }
       entrada.publicado = null;
       delete entrada.ordenPublicado;
       if (
@@ -421,13 +442,19 @@ export function crearRutasCms({
         );
       entrada.version++;
       estado.revisionPortal++;
-      auditar(estado, req.usuario, 'DESPUBLICAR', entrada.id);
+      auditar(
+        estado,
+        req.usuario,
+        entrada.tipo === 'aviso' ? 'ARCHIVAR_AVISO' : 'DESPUBLICAR',
+        entrada.id,
+      );
     });
     await regenerar(res);
   });
   router.delete('/cms/entradas/:id', auth.permitir(responsables), async (req, res) => {
     await almacen.cambiar((estado) => {
       const entrada = buscar(estado, req.params.id);
+      exigirAdministradorDelAviso(entrada, req.usuario);
       version(entrada, req.body.version);
       if (entrada.tipo === 'taller' && estado.inscripciones.some((i) => i.tallerId === entrada.id))
         throw new ErrorApi(
@@ -486,11 +513,14 @@ export function crearRutasCms({
       publicarInscripcionBorrador(estado, entrada, req.usuario);
     }
     entrada.publicado = datos;
+    delete entrada.archivadoEn;
     if (entrada.tipo !== 'taller')
       entrada.ordenPublicado =
         req.body.orden === undefined ? entrada.orden : validarOrden(req.body.orden);
     if (!req.body.id) estado.entradas.push(entrada);
-    res.type('html').send(await publicador.previsualizar(proyectarPortal(estado)));
+    const portal = proyectarPortal(estado);
+    if (entrada.tipo === 'aviso') portal.avisoEnPrevia = entrada.id;
+    res.type('html').send(await publicador.previsualizar(portal));
   });
   router.get('/cms/medios/:archivo', (req, res) => enviarMedio(req, res, true));
   router.post(

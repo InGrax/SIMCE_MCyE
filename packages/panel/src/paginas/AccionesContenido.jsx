@@ -91,6 +91,7 @@ function HistorialContenido({ historial, campos, areas, bloqueado, restaurar }) 
 export function AccionesContenido({
   entrada,
   publica,
+  administra,
   pendiente,
   ocupado,
   modificado,
@@ -106,7 +107,9 @@ export function AccionesContenido({
     if (pendiente && menu.current) menu.current.open = true;
   }, [pendiente]);
   if (!entrada && !pendiente) return null;
-  const puedeRetirar = publica && entrada && entrada.tipo !== 'institucion';
+  const esAviso = entrada?.tipo === 'aviso';
+  const puedeRetirar =
+    publica && entrada && (esAviso ? administra : entrada.tipo !== 'institucion');
   return (
     <details className="cms-editor-acciones cms-contenido-acciones" ref={menu}>
       <summary>
@@ -114,7 +117,7 @@ export function AccionesContenido({
         <small>
           {[
             entrada && 'Historial',
-            puedeRetirar && entrada.publicado && 'visibilidad',
+            puedeRetirar && entrada.publicado && (esAviso ? 'archivo' : 'visibilidad'),
             puedeRetirar && 'eliminación',
             pendiente && 'actualización del portal',
           ]
@@ -147,9 +150,13 @@ export function AccionesContenido({
               disabled={ocupado || modificado}
               onClick={() => retirar(false)}
             >
-              Despublicar
+              {esAviso ? 'Archivar aviso' : 'Despublicar'}
             </button>
-            <p>Retira la entrada del portal y conserva su borrador.</p>
+            <p>
+              {esAviso
+                ? 'Retira el aviso emergente y conserva su ficha en el panel.'
+                : 'Retira la entrada del portal y conserva su borrador.'}
+            </p>
           </div>
         )}
         {puedeRetirar && (
@@ -160,9 +167,13 @@ export function AccionesContenido({
               disabled={ocupado || modificado}
               onClick={() => retirar(true)}
             >
-              Eliminar entrada
+              {esAviso ? 'Eliminar aviso' : 'Eliminar entrada'}
             </button>
-            <p>Borra la ficha y sus versiones del panel.</p>
+            <p>
+              {esAviso
+                ? 'Borra el aviso del portal y del panel de forma definitiva.'
+                : 'Borra la ficha y sus versiones del panel.'}
+            </p>
           </div>
         )}
         {pendiente && (

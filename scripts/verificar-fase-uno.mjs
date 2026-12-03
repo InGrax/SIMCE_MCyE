@@ -30,7 +30,7 @@ await almacen.cambiar((s) => {
   s.usuarios.push({
     id: randomUUID(),
     correo: 'prueba@example.test',
-    rol: 'responsable',
+    rol: 'admin',
     hash,
     activo: true,
     debeCambiar: true,
@@ -87,8 +87,8 @@ try {
   });
   const pagina = await contexto.newPage();
   pagina.on('pageerror', (e) => reporte.errores.push(e.message));
-  async function axe(nombre) {
-    const auditoria = await new AxeBuilder({ page: pagina })
+  async function axe(nombre, page = pagina) {
+    const auditoria = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
       // Centinelas internos que redirigen el foco, no controles del portal.
       // Base UI documenta este aviso de axe como comportamiento esperado:
@@ -300,7 +300,11 @@ try {
   await pagina.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
   await pagina.getByRole('status').filter({ hasText: 'Borrador guardado' }).waitFor();
   await pagina.getByRole('button', { name: 'Vista previa', exact: true }).click();
-  await pagina.frameLocator('iframe').getByRole('heading', { name: titulo, exact: true }).waitFor();
+  await pagina
+    .frameLocator('iframe')
+    .getByRole('dialog', { name: 'Aviso del módulo' })
+    .getByRole('heading', { name: titulo, exact: true })
+    .waitFor();
   assert.equal(await pagina.getByLabel('Nombre o título').count(), 0);
   await pagina.getByRole('button', { name: 'Cerrar vista previa', exact: true }).click();
   const estadoFicha = pagina.locator('.cms-editor-estado');
@@ -315,13 +319,33 @@ try {
       .check();
     await confirmacion.click();
   };
-  await confirmarContenido('Publicar entrada');
-  await pagina.getByRole('status').filter({ hasText: 'Entrada publicada' }).waitFor();
+  await confirmarContenido('Publicar aviso');
+  await pagina.getByRole('status').filter({ hasText: 'Aviso publicado' }).waitFor();
   assert.match(await estadoFicha.innerText(), /Publicado\s+Al día/);
-  assert.equal(await botonEntrada('Publicar entrada').count(), 0);
+  assert.equal(await botonEntrada('Publicar aviso').count(), 0);
   assert.equal(await botonEntrada('Publicar cambios').count(), 0);
   assert.equal(await botonEntrada('Guardar borrador').count(), 0);
   assert.ok((await (await fetch(`${origen}/`)).text()).includes(titulo));
+  const visitanteAviso = await contexto.newPage();
+  await visitanteAviso.setViewportSize({ width: 390, height: 844 });
+  visitanteAviso.on('pageerror', (e) => reporte.errores.push(e.message));
+  const emergente = visitanteAviso.getByRole('dialog', { name: 'Aviso del módulo' });
+  await visitanteAviso.goto(origen);
+  await emergente.getByRole('heading', { name: titulo, exact: true }).waitFor();
+  assert.equal(
+    await emergente
+      .getByRole('button', { name: 'Cerrar avisos' })
+      .evaluate((boton) => boton === document.activeElement),
+    true,
+  );
+  await axe('Aviso emergente en móvil', visitanteAviso);
+  await emergente.getByRole('button', { name: 'Cerrar avisos' }).click();
+  await emergente.waitFor({ state: 'hidden' });
+  await visitanteAviso.getByRole('heading', { name: titulo, exact: true }).waitFor();
+  await visitanteAviso.reload();
+  await emergente.waitFor();
+  await visitanteAviso.keyboard.press('Escape');
+  await emergente.waitFor({ state: 'hidden' });
   const sinJs = await browser.newPage({ javaScriptEnabled: false });
   await sinJs.goto(origen);
   assert.equal(await sinJs.getByRole('heading', { name: titulo, exact: true }).count(), 1);
@@ -349,14 +373,17 @@ try {
   const htmlPublicado = await (await fetch(`${origen}/`)).text();
   falloRegeneracion = true;
   pagina.once('dialog', (dialog) => dialog.accept());
-  await botonEntrada('Despublicar').click();
+  await botonEntrada('Archivar aviso').click();
   await pagina.getByText(/El cambio quedó guardado, pero el portal no se actualizó/).waitFor();
   assert.equal(await (await fetch(`${origen}/`)).text(), htmlPublicado);
   falloRegeneracion = false;
   await pagina.getByRole('button', { name: 'Regenerar portal', exact: true }).click();
   await pagina.getByRole('status').filter({ hasText: 'Portal regenerado' }).waitFor();
   assert.ok(!(await (await fetch(`${origen}/`)).text()).includes(titulo));
-  assert.equal(await botonEntrada('Despublicar').count(), 0);
+  assert.match(await estadoFicha.innerText(), /Archivado\s+Fuera del portal/);
+  await visitanteAviso.reload();
+  assert.equal(await emergente.count(), 0);
+  assert.equal(await botonEntrada('Archivar aviso').count(), 0);
   assert.equal(await botonEntrada('Regenerar portal').count(), 0);
   await botonEntrada('Historial').click();
   assert.equal(await botonEntrada('Publicar cambios').count(), 0);
@@ -386,6 +413,18 @@ try {
     'Contenido sintético para verificar el flujo de publicación.',
   );
   assert.equal(await pagina.getByLabel('Orden en la lista').inputValue(), '0');
+  await confirmarContenido('Volver a publicar aviso');
+  await pagina.getByRole('status').filter({ hasText: 'Aviso publicado' }).waitFor();
+  await visitanteAviso.reload();
+  await emergente.waitFor();
+  pagina.once('dialog', (dialog) => dialog.accept());
+  await botonEntrada('Eliminar aviso').click();
+  await pagina.getByRole('status').filter({ hasText: 'Aviso eliminado' }).waitFor();
+  await visitanteAviso.reload();
+  assert.equal(await emergente.count(), 0);
+  assert.ok(!(await (await fetch(`${origen}/`)).text()).includes(titulo));
+  await visitanteAviso.close();
+
   reporte.flujo.push(
     'Acceso y cambio inicial de contraseña',
     'Guardar borrador sin filtrarlo al visitante',
@@ -393,7 +432,9 @@ try {
     'Publicar y generar HTML legible sin JavaScript',
     'Contenido oculta la publicación cuando está al día y publica cambios en una sola operación',
     'Contenido identifica y restaura versiones de texto y orden como borrador',
-    'CP-31: mantener el HTML previo si falla la despublicación y retirar el contenido al regenerar',
+    'Mostrar el aviso al abrir el portal, cerrarlo y volver a mostrarlo al recargar',
+    'Archivar, volver a publicar y eliminar avisos desde el panel',
+    'CP-31: mantener el HTML previo si falla el archivo y retirar el aviso al regenerar',
   );
   await pagina
     .getByRole('navigation', { name: 'Navegación del panel' })
