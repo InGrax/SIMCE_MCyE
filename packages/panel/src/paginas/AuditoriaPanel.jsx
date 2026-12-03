@@ -26,14 +26,20 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
   }, []);
   return (
     <section className="cms-auditoria" aria-labelledby="titulo-auditoria">
-      <h2 id="titulo-auditoria">Actividad registrada</h2>
+      <div className="cms-bandeja-barra">
+        <h2 id="titulo-auditoria">Actividad registrada</h2>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           ejecutar(() => cargar({ ...filtros }));
         }}
       >
-        <fieldset disabled={ocupado} className="cms-filtros-auditoria">
+        <fieldset
+          disabled={ocupado}
+          className="cms-filtros-superiores"
+          aria-label="Filtros de bitácora"
+        >
           {Object.entries({
             usuario: 'ID de usuario',
             entidad: 'Entidad',

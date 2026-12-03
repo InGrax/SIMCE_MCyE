@@ -78,6 +78,66 @@ export function SolicitudesPanel({ ejecutar, ocupado, participantes = false }) {
     mostrarDetalle(false);
     ejecutar(cargar);
   }
+  const detalleVisible = detalleMovil && Boolean(registro);
+  const filtros = (
+    <>
+      <label>
+        Buscar por nombre, correo o folio
+        <input
+          type="search"
+          placeholder="Nombre, correo o folio"
+          value={busqueda}
+          onChange={(e) => {
+            cambiarBusqueda(e.target.value);
+            reiniciarSeleccion();
+          }}
+          disabled={ocupado}
+          maxLength={160}
+        />
+      </label>
+      <label>
+        Estado
+        <select
+          value={estado}
+          onChange={(e) => {
+            cambiarEstado(e.target.value);
+            reiniciarSeleccion();
+          }}
+          disabled={ocupado}
+        >
+          <option value="">Todos</option>
+          {estadosFiltro.map((clave) => (
+            <option key={clave} value={clave}>
+              {etiquetasEstado[clave]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {social ? 'Programa' : 'Taller'}
+        <select
+          value={actividad}
+          onChange={(e) => {
+            cambiarActividad(e.target.value);
+            reiniciarSeleccion();
+          }}
+          disabled={ocupado}
+        >
+          <option value="">{social ? 'Todos los programas' : 'Todos los talleres'}</option>
+          {actividades.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+  const cantidad = (
+    <p ref={listado} tabIndex={-1} className="cms-resultado-cantidad">
+      {filas.length} {filas.length === 1 ? 'registro' : 'registros'}
+    </p>
+  );
   return (
     <section
       className="cms-bandeja"
@@ -122,67 +182,19 @@ export function SolicitudesPanel({ ejecutar, ocupado, participantes = false }) {
         </p>
       )}
       {datos && (
-        <div className="cms-bandeja-columnas" data-detalle={detalleMovil && Boolean(registro)}>
+        <div
+          className="cms-filtros-superiores"
+          role="group"
+          aria-label={participantes ? 'Filtros de participantes' : 'Filtros de solicitudes'}
+          data-detalle={detalleVisible}
+        >
+          {filtros}
+        </div>
+      )}
+      {datos && (
+        <div className="cms-bandeja-columnas" data-detalle={detalleVisible}>
           <section className="cms-bandeja-listado" aria-label="Listado de registros">
-            <div className="cms-bandeja-filtros">
-              <label>
-                Buscar por nombre, correo o folio
-                <input
-                  type="search"
-                  placeholder="Nombre, correo o folio"
-                  value={busqueda}
-                  onChange={(e) => {
-                    cambiarBusqueda(e.target.value);
-                    reiniciarSeleccion();
-                  }}
-                  disabled={ocupado}
-                  maxLength={160}
-                />
-              </label>
-              <div className="cms-filtros-fila">
-                <label>
-                  Estado
-                  <select
-                    value={estado}
-                    onChange={(e) => {
-                      cambiarEstado(e.target.value);
-                      reiniciarSeleccion();
-                    }}
-                    disabled={ocupado}
-                  >
-                    <option value="">Todos</option>
-                    {estadosFiltro.map((clave) => (
-                      <option key={clave} value={clave}>
-                        {etiquetasEstado[clave]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {social ? 'Programa' : 'Taller'}
-                  <select
-                    value={actividad}
-                    onChange={(e) => {
-                      cambiarActividad(e.target.value);
-                      reiniciarSeleccion();
-                    }}
-                    disabled={ocupado}
-                  >
-                    <option value="">
-                      {social ? 'Todos los programas' : 'Todos los talleres'}
-                    </option>
-                    {actividades.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <p ref={listado} tabIndex={-1} className="cms-resultado-cantidad">
-                {filas.length} {filas.length === 1 ? 'registro' : 'registros'}
-              </p>
-            </div>
+            {cantidad}
             {filas.length ? (
               <ul className="cms-bandeja-registros">
                 {filas.map((r) => (

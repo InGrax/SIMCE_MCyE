@@ -226,49 +226,47 @@ export function Inventario({ vista, administra, registrar, ocupado }) {
       volver={volver}
       ocupado={ocupado}
       textoVolver="Volver a productos"
+      barra={
+        <>
+          <h2>Inventario</h2>
+          <Campo
+            titulo="Buscar por producto o PLU"
+            type="search"
+            value={busqueda}
+            onChange={(e) => {
+              cambiarBusqueda(e.target.value);
+              cambiarProducto('');
+              cambiarLote(null);
+            }}
+          />
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => {
+              cambiarFormulario('lote');
+              mostrarDetalle(true);
+            }}
+          >
+            Registrar lote de producción
+          </button>
+          <button
+            type="button"
+            className="secundario"
+            disabled={ocupado}
+            onClick={() => {
+              cambiarFormulario('movimiento');
+              mostrarDetalle(true);
+            }}
+          >
+            Registrar movimiento
+          </button>
+        </>
+      }
       listado={
         <>
-          <div className="cms-bandeja-filtros">
-            <div className="operacion-encabezado-lista">
-              <h2>Inventario</h2>
-            </div>
-            <div className="operacion-acciones">
-              <button
-                type="button"
-                disabled={ocupado}
-                onClick={() => {
-                  cambiarFormulario('lote');
-                  mostrarDetalle(true);
-                }}
-              >
-                Registrar lote de producción
-              </button>
-              <button
-                type="button"
-                className="secundario"
-                disabled={ocupado}
-                onClick={() => {
-                  cambiarFormulario('movimiento');
-                  mostrarDetalle(true);
-                }}
-              >
-                Registrar movimiento
-              </button>
-            </div>
-            <Campo
-              titulo="Buscar por producto o PLU"
-              type="search"
-              value={busqueda}
-              onChange={(e) => {
-                cambiarBusqueda(e.target.value);
-                cambiarProducto('');
-                cambiarLote(null);
-              }}
-            />
-            <p className="cms-resultado-cantidad">
-              {filtrados.length} {filtrados.length === 1 ? 'producto' : 'productos'}
-            </p>
-          </div>
+          <p className="cms-resultado-cantidad">
+            {filtrados.length} {filtrados.length === 1 ? 'producto' : 'productos'}
+          </p>
           {filtrados.length ? (
             <ul className="cms-bandeja-registros">
               {filtrados.map((p) => (

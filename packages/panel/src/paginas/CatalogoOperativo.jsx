@@ -378,46 +378,42 @@ export function CatalogoOperativo({ administra, ocupado, ejecutar, avisar, accio
           volver={volver}
           textoVolver="Volver a productos"
           ocupado={ocupado}
+          barra={
+            <>
+              <h2>Catálogo operativo</h2>
+              <label>
+                Buscar por nombre o PLU
+                <input
+                  type="search"
+                  value={filtro}
+                  onChange={(e) => {
+                    cambiarFiltro(e.target.value);
+                    elegir(null);
+                  }}
+                />
+              </label>
+              {administra && (
+                <>
+                  <button type="button" disabled={ocupado} onClick={() => abrirHerramienta('alta')}>
+                    Dar de alta un producto
+                  </button>
+                  <button
+                    type="button"
+                    className="secundario"
+                    disabled={ocupado}
+                    onClick={() => abrirHerramienta('clasificaciones')}
+                  >
+                    Líneas, especies y destinos
+                  </button>
+                </>
+              )}
+            </>
+          }
           listado={
             <>
-              <div className="cms-bandeja-filtros">
-                <div className="operacion-encabezado-lista">
-                  <h2>Catálogo operativo</h2>
-                </div>
-                {administra && (
-                  <div className="operacion-acciones">
-                    <button
-                      type="button"
-                      disabled={ocupado}
-                      onClick={() => abrirHerramienta('alta')}
-                    >
-                      Dar de alta un producto
-                    </button>
-                    <button
-                      type="button"
-                      className="secundario"
-                      disabled={ocupado}
-                      onClick={() => abrirHerramienta('clasificaciones')}
-                    >
-                      Líneas, especies y destinos
-                    </button>
-                  </div>
-                )}
-                <label>
-                  Buscar por nombre o PLU
-                  <input
-                    type="search"
-                    value={filtro}
-                    onChange={(e) => {
-                      cambiarFiltro(e.target.value);
-                      elegir(null);
-                    }}
-                  />
-                </label>
-                <p className="cms-resultado-cantidad">
-                  {resultados.length} {resultados.length === 1 ? 'producto' : 'productos'}
-                </p>
-              </div>
+              <p className="cms-resultado-cantidad">
+                {resultados.length} {resultados.length === 1 ? 'producto' : 'productos'}
+              </p>
               {!resultados.length ? (
                 <p className="cms-vacio">No se encontraron productos.</p>
               ) : (

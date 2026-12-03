@@ -50,18 +50,15 @@ export function Reportes({ ocupado, intentar }) {
   }
   return (
     <BandejaOperacion
-      tituloLista="Filtros de reportes"
       mostrarDetalle={detalleMovil && Boolean(reporte)}
       claveDetalle={reporte?.tipo}
       volver={() => mostrarDetalle(false)}
       textoVolver="Volver a filtros"
       ocupado={ocupado}
-      listado={
-        <div className="cms-bandeja-filtros">
-          <div className="operacion-encabezado-lista">
-            <h2>Reportes operativos</h2>
-          </div>
-          <p>
+      barra={
+        <>
+          <h2>Reportes operativos</h2>
+          <p className="cms-nota-filtros">
             Los reportes usan registros confirmados por el servidor. Sincroniza primero si tienes
             operaciones pendientes.
           </p>
@@ -76,35 +73,33 @@ export function Reportes({ ocupado, intentar }) {
                 cambiarReporte(null);
               }}
             />
-            <div className="operacion-campos">
-              {tipo !== 'existencias' && (
-                <Campo
-                  titulo="Desde"
-                  nombre="desde"
-                  type="date"
-                  defaultValue={`${hoy.slice(0, 7)}-01`}
-                  required
-                />
-              )}
+            {tipo !== 'existencias' && (
               <Campo
-                titulo={tipo === 'existencias' ? 'Fecha de existencia' : 'Hasta'}
-                nombre="hasta"
+                titulo="Desde"
+                nombre="desde"
                 type="date"
-                defaultValue={hoy}
+                defaultValue={`${hoy.slice(0, 7)}-01`}
                 required
               />
-              {gruposReporte && (
-                <Selector
-                  key={tipo}
-                  titulo="Agrupar por"
-                  nombre="agrupar"
-                  valores={gruposReporte}
-                  vacio={null}
-                />
-              )}
-            </div>
+            )}
+            <Campo
+              titulo={tipo === 'existencias' ? 'Fecha de existencia' : 'Hasta'}
+              nombre="hasta"
+              type="date"
+              defaultValue={hoy}
+              required
+            />
+            {gruposReporte && (
+              <Selector
+                key={tipo}
+                titulo="Agrupar por"
+                nombre="agrupar"
+                valores={gruposReporte}
+                vacio={null}
+              />
+            )}
           </FormularioOperacion>
-        </div>
+        </>
       }
       detalle={
         reporte ? (

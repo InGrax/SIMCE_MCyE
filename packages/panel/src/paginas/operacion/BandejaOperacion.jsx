@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 export function BandejaOperacion({
   tituloLista,
+  barra,
   listado,
   detalle,
   claveDetalle,
@@ -11,6 +12,7 @@ export function BandejaOperacion({
   textoVolver = 'Volver a la lista',
 }) {
   const lista = useRef(null);
+  const filtros = useRef(null);
   const panel = useRef(null);
 
   useEffect(() => {
@@ -18,34 +20,56 @@ export function BandejaOperacion({
   }, [mostrarDetalle, claveDetalle]);
 
   return (
-    <div className="cms-bandeja-columnas" data-detalle={mostrarDetalle}>
-      <section ref={lista} className="cms-bandeja-listado" aria-label={tituloLista} tabIndex={-1}>
-        {listado}
-      </section>
-      <section
-        ref={panel}
-        className="cms-bandeja-detalle"
-        aria-label="Detalle y acciones"
-        tabIndex={-1}
+    <>
+      {barra && (
+        <div
+          ref={filtros}
+          tabIndex={listado ? undefined : -1}
+          className="cms-filtros-superiores"
+          data-detalle={mostrarDetalle}
+        >
+          {barra}
+        </div>
+      )}
+      <div
+        className={`cms-bandeja-columnas${listado ? '' : ' cms-bandeja-sin-listado'}`}
+        data-detalle={mostrarDetalle}
       >
-        {mostrarDetalle && (
-          <button
-            type="button"
-            className="secundario cms-volver-lista"
-            disabled={ocupado}
-            onClick={() => {
-              volver();
-              requestAnimationFrame(() => {
-                const seleccionado = lista.current?.querySelector('[aria-pressed="true"]');
-                (seleccionado ?? lista.current)?.focus();
-              });
-            }}
+        {listado && (
+          <section
+            ref={lista}
+            className="cms-bandeja-listado"
+            aria-label={tituloLista}
+            tabIndex={-1}
           >
-            {textoVolver}
-          </button>
+            {listado}
+          </section>
         )}
-        {detalle}
-      </section>
-    </div>
+        <section
+          ref={panel}
+          className="cms-bandeja-detalle"
+          aria-label="Detalle y acciones"
+          tabIndex={-1}
+        >
+          {mostrarDetalle && (
+            <button
+              type="button"
+              className="secundario cms-volver-lista"
+              disabled={ocupado}
+              onClick={() => {
+                volver();
+                requestAnimationFrame(() => {
+                  const seleccionado = lista.current?.querySelector('[aria-pressed="true"]');
+                  (seleccionado ?? lista.current ?? filtros.current)?.focus();
+                });
+              }}
+            >
+              {textoVolver}
+            </button>
+          )}
+          {detalle}
+        </section>
+      </div>
+    </>
   );
 }

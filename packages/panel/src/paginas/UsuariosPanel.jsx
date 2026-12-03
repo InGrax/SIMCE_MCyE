@@ -45,17 +45,22 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
   }
   return (
     <section className="cms-usuarios" aria-label="Administración de usuarios">
-      <div className="cms-bandeja-barra">
+      <div className="cms-filtros-superiores cms-filtros-editor">
         <h2>Cuentas del módulo</h2>
-        <button type="button" disabled={ocupado} onClick={() => ejecutar(cargar)}>
+        <button
+          type="button"
+          className="secundario"
+          disabled={ocupado}
+          onClick={() => ejecutar(cargar)}
+        >
           Actualizar cuentas
+        </button>
+        <button type="button" disabled={ocupado} onClick={() => seleccionar(null)}>
+          Nueva cuenta
         </button>
       </div>
       <div className="cms-columnas">
         <aside className="cms-listado">
-          <button type="button" disabled={ocupado} onClick={() => seleccionar(null)}>
-            Nueva cuenta
-          </button>
           <ul>
             {usuarios.map((u) => (
               <li key={u.id}>

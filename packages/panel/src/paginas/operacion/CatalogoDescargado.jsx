@@ -21,23 +21,25 @@ export function CatalogoDescargado({ vista, ocupado }) {
       volver={() => mostrarDetalle(false)}
       textoVolver="Volver a productos"
       ocupado={ocupado}
+      barra={
+        <>
+          <h2>Catálogo descargado</h2>
+          <Campo
+            titulo="Buscar en el catálogo descargado"
+            type="search"
+            value={busqueda}
+            onChange={(e) => {
+              cambiarBusqueda(e.target.value);
+              cambiarSeleccion('');
+            }}
+          />
+        </>
+      }
       listado={
         <>
-          <div className="cms-bandeja-filtros">
-            <h2>Catálogo descargado</h2>
-            <Campo
-              titulo="Buscar en el catálogo descargado"
-              type="search"
-              value={busqueda}
-              onChange={(e) => {
-                cambiarBusqueda(e.target.value);
-                cambiarSeleccion('');
-              }}
-            />
-            <p className="cms-resultado-cantidad">
-              {filtrados.length} {filtrados.length === 1 ? 'producto' : 'productos'}
-            </p>
-          </div>
+          <p className="cms-resultado-cantidad">
+            {filtrados.length} {filtrados.length === 1 ? 'producto' : 'productos'}
+          </p>
           {filtrados.length ? (
             <ul className="cms-bandeja-registros">
               {filtrados.map((p) => {

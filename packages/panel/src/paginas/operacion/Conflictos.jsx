@@ -48,24 +48,28 @@ export function Conflictos({ cola, conectado, administra, ocupado, intentar, rec
       claveDetalle={actual?.uuid}
       volver={() => mostrarDetalle(false)}
       ocupado={ocupado}
+      barra={
+        <>
+          <h2>Operaciones por revisar</h2>
+          {conectado && (
+            <button
+              className="secundario"
+              type="button"
+              disabled={ocupado}
+              onClick={() => intentar(cargar)}
+            >
+              Actualizar revisión
+            </button>
+          )}
+        </>
+      }
       listado={
         <>
-          <div className="cms-bandeja-filtros">
-            <div className="operacion-encabezado-lista">
-              <h2>Operaciones por revisar</h2>
-            </div>
-            {conectado && (
-              <button
-                className="secundario"
-                type="button"
-                disabled={ocupado}
-                onClick={() => intentar(cargar)}
-              >
-                Actualizar revisión
-              </button>
-            )}
-            {error && <p role="alert">{error}</p>}
-          </div>
+          {error && (
+            <p className="cms-error" role="alert">
+              {error}
+            </p>
+          )}
           {filas.length ? (
             <ul className="cms-bandeja-registros">
               {filas.map((c) => (

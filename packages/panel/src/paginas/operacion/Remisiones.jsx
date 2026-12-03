@@ -502,38 +502,34 @@ export function Remisiones({
       }}
       ocupado={ocupado}
       textoVolver="Volver a remisiones"
-      listado={
+      barra={
         <>
-          <div className="cms-bandeja-filtros">
-            <div className="operacion-encabezado-lista">
-              <h2>Remisiones</h2>
-              <button
-                type="button"
-                disabled={ocupado}
-                onClick={() => {
-                  cambiarNueva(true);
-                  mostrarDetalle(true);
-                }}
-              >
-                Nueva remisión
-              </button>
-            </div>
-            <Campo
-              titulo="Buscar por folio o destino"
-              type="search"
-              value={busqueda}
-              onChange={(e) => {
-                cambiarBusqueda(e.target.value);
-                seleccionar(null);
-              }}
-            />
-            <Selector titulo="Estado" valores={estados} vacio="Todos" {...actualizar('estado')} />
-            <details className="cms-medios operacion-filtros">
-              <summary>Más filtros</summary>
-              <div className="cms-filtros-fila">
-                <Campo titulo="Envíos desde" type="date" {...actualizar('desde')} />
-                <Campo titulo="Envíos hasta" type="date" {...actualizar('hasta')} />
-              </div>
+          <h2>Remisiones</h2>
+          <Campo
+            titulo="Buscar por folio o destino"
+            type="search"
+            value={busqueda}
+            onChange={(e) => {
+              cambiarBusqueda(e.target.value);
+              seleccionar(null);
+            }}
+          />
+          <Selector titulo="Estado" valores={estados} vacio="Todos" {...actualizar('estado')} />
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => {
+              cambiarNueva(true);
+              mostrarDetalle(true);
+            }}
+          >
+            Nueva remisión
+          </button>
+          <details className="cms-medios operacion-filtros">
+            <summary>Más filtros</summary>
+            <div className="cms-filtros-adicionales">
+              <Campo titulo="Envíos desde" type="date" {...actualizar('desde')} />
+              <Campo titulo="Envíos hasta" type="date" {...actualizar('hasta')} />
               <Selector
                 titulo="Destino"
                 valores={opciones(destinos)}
@@ -546,11 +542,15 @@ export function Remisiones({
                 vacio="Todos"
                 {...actualizar('producto')}
               />
-            </details>
-            <p className="cms-resultado-cantidad">
-              {filtradas.length} {filtradas.length === 1 ? 'remisión' : 'remisiones'}
-            </p>
-          </div>
+            </div>
+          </details>
+        </>
+      }
+      listado={
+        <>
+          <p className="cms-resultado-cantidad">
+            {filtradas.length} {filtradas.length === 1 ? 'remisión' : 'remisiones'}
+          </p>
           {filtradas.length ? (
             <ul className="cms-bandeja-registros">
               {filtradas.map((r) => (

@@ -735,8 +735,14 @@ export function GestorContenido() {
       ) : vistaActual === 'bitacora' ? (
         <AuditoriaPanel ejecutar={ejecutar} ocupado={ocupado} />
       ) : (
-        <div className="cms-columnas">
-          <aside className="cms-listado">
+        <div className="cms-columnas cms-columnas-con-barra">
+          <div
+            className="cms-filtros-superiores cms-filtros-editor"
+            role="group"
+            aria-label={
+              vistaActual === 'talleres' ? 'Acciones de talleres' : 'Filtros de contenido'
+            }
+          >
             {vistaActual === 'talleres' ? (
               <h2>Convocatorias</h2>
             ) : (
@@ -760,6 +766,8 @@ export function GestorContenido() {
             <button type="button" disabled={ocupado} onClick={() => abrirEditor(null)}>
               {vistaActual === 'talleres' ? 'Crear taller' : 'Crear entrada'}
             </button>
+          </div>
+          <aside className="cms-listado">
             <ul>
               {contenido?.entradas
                 .filter((e) => e.tipo === tipo)
