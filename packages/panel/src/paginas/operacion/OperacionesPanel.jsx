@@ -46,6 +46,12 @@ export function OperacionesPanel({
   const accionActiva = useRef(false);
   const syncActiva = useRef(false);
 
+  function abrirSeccion(id) {
+    cambiarSeccion(id);
+    cambiarError('');
+    cambiarMensaje('');
+  }
+
   const refrescar = useCallback(async () => {
     cambiarModelo(await operacionLocal.modelo(usuario));
     cambiarPreparado((await operacionLocal.accesoLocal())?.id === usuario.id);
@@ -89,7 +95,7 @@ export function OperacionesPanel({
     };
   }, [refrescar, sincronizar]);
 
-  async function intentar(accion) {
+  async function intentar(accion, alError = cambiarError) {
     if (accionActiva.current) return false;
     accionActiva.current = true;
     cambiarOcupado(true);
@@ -98,14 +104,14 @@ export function OperacionesPanel({
     try {
       return (await accion()) ?? true;
     } catch (e) {
-      cambiarError(e.message);
+      alError(e.message);
       return false;
     } finally {
       accionActiva.current = false;
       cambiarOcupado(false);
     }
   }
-  function registra(tipo, preparar, registro) {
+  function registra(tipo, preparar, registro, alError) {
     return intentar(async () => {
       const resultado = await operacionLocal.registrar(
         usuario,
@@ -119,10 +125,10 @@ export function OperacionesPanel({
           : {},
       );
       await refrescar();
-      cambiarMensaje('Cambio guardado en este dispositivo.');
+      if (tipo !== 'AGREGAR_RENGLON') cambiarMensaje('Cambio guardado en este dispositivo.');
       sincronizar();
       return resultado;
-    });
+    }, alError);
   }
   function descargar(uuid, folio) {
     return intentar(async () => {
@@ -143,56 +149,62 @@ export function OperacionesPanel({
   const conectado = enLinea && !modoLocal && falla?.codigo !== 'SIN_CONEXION';
   const puedePreparar = conectado && vista?.catalogo;
   const ultima = modelo?.replica.ultimaSincronizacion;
+  const herramientas = secciones.filter(([id]) => id !== 'reportes' || administra);
   return (
     <section className="cms-bandeja operacion" aria-label="Operación del módulo">
       <header className="cms-bandeja-barra operacion-barra">
-        <div role="status">
-          <strong>
-            {conectado ? 'Con conexión' : 'Sin conexión'} · {pendientes.length} pendientes ·{' '}
-            {conflictos} por revisar
-          </strong>
+        <details className="operacion-sincronizacion">
+          <summary>
+            <span className="operacion-senal" data-conectado={conectado} aria-hidden="true" />
+            <strong role="status">
+              {conectado ? 'Con conexión' : 'Sin conexión'} · {pendientes.length}{' '}
+              {pendientes.length === 1 ? 'pendiente' : 'pendientes'}
+              {conflictos > 0 && ` · ${conflictos} por revisar`}
+            </strong>
+            <span className="operacion-sinc-etiqueta">Sincronización</span>
+          </summary>
           <small>
             {ultima
               ? `Última sincronización ${fechaHora.format(new Date(ultima))}`
               : 'Aún sin sincronizar'}
           </small>
-          {pendientes.some(
-            (p) => Date.now() - Date.parse(p.comando.ocurridaEn) > 7 * 86400_000,
-          ) && <small>Hay operaciones pendientes desde hace más de siete días.</small>}
-        </div>
-        <div className="operacion-acciones">
-          <button
-            type="button"
-            className="secundario"
-            disabled={sincronizando || modoLocal || !enLinea}
-            onClick={sincronizar}
-          >
-            {sincronizando ? 'Sincronizando…' : 'Sincronizar'}
-          </button>
-          {puedePreparar && (
+          <div className="operacion-acciones">
             <button
               type="button"
               className="secundario"
-              disabled={ocupado || sincronizando}
-              onClick={() =>
-                intentar(async () => {
-                  if (!navigator.serviceWorker?.controller)
-                    throw new Error(
-                      'Espera a que el panel termine de instalarse o recárgalo con conexión.',
-                    );
-                  await operacionLocal.preparar(usuario);
-                  await navigator.storage?.persist?.().catch(() => false);
-                  await refrescar();
-                  cambiarMensaje(
-                    'Dispositivo preparado para continuar sin conexión durante 72 horas.',
-                  );
-                })
-              }
+              disabled={sincronizando || modoLocal || !enLinea}
+              onClick={sincronizar}
             >
-              {preparado ? 'Renovar preparación' : 'Preparar dispositivo'}
+              {sincronizando ? 'Sincronizando…' : 'Sincronizar'}
             </button>
-          )}
-        </div>
+            {puedePreparar && (
+              <button
+                type="button"
+                className="secundario"
+                disabled={ocupado || sincronizando}
+                onClick={() =>
+                  intentar(async () => {
+                    if (!navigator.serviceWorker?.controller)
+                      throw new Error(
+                        'Espera a que el panel termine de instalarse o recárgalo con conexión.',
+                      );
+                    await operacionLocal.preparar(usuario);
+                    await navigator.storage?.persist?.().catch(() => false);
+                    await refrescar();
+                    cambiarMensaje(
+                      'Dispositivo preparado para continuar sin conexión durante 72 horas.',
+                    );
+                  })
+                }
+              >
+                {preparado ? 'Renovar preparación' : 'Preparar dispositivo'}
+              </button>
+            )}
+          </div>
+        </details>
+        {pendientes.some((p) => Date.now() - Date.parse(p.comando.ocurridaEn) > 7 * 86400_000) && (
+          <small>Hay operaciones pendientes desde hace más de siete días.</small>
+        )}
       </header>
       {falla && falla.codigo !== 'SIN_CONEXION' && (
         <div className="cms-error" role="alert">
@@ -224,25 +236,33 @@ export function OperacionesPanel({
           {mensaje}
         </p>
       )}
-      <div className="cms-bandeja-barra">
-        <nav className="cms-categorias" aria-label="Herramientas de operación">
-          {secciones
-            .filter(([id]) => id !== 'reportes' || administra)
-            .map(([id, etiqueta]) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={id === seccion}
-                disabled={ocupado || ocupadoGestor}
-                onClick={() => {
-                  cambiarSeccion(id);
-                  cambiarError('');
-                  cambiarMensaje('');
-                }}
-              >
+      <div className="cms-bandeja-barra operacion-herramientas">
+        <label className="operacion-selector">
+          Herramienta
+          <select
+            value={seccion}
+            disabled={ocupado || ocupadoGestor}
+            onChange={(e) => abrirSeccion(e.target.value)}
+          >
+            {herramientas.map(([id, etiqueta]) => (
+              <option key={id} value={id}>
                 {etiqueta}
-              </button>
+              </option>
             ))}
+          </select>
+        </label>
+        <nav className="cms-categorias" aria-label="Herramientas de operación">
+          {herramientas.map(([id, etiqueta]) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={id === seccion}
+              disabled={ocupado || ocupadoGestor}
+              onClick={() => abrirSeccion(id)}
+            >
+              {etiqueta}
+            </button>
+          ))}
         </nav>
       </div>
       {seccion === 'respaldo' ? (

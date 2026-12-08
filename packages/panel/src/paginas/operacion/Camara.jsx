@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function Camara({ alLeer, cerrar }) {
+export function Camara({ alLeer, cerrar, usarCodigo }) {
   const video = useRef(null);
-  const callbacks = useRef({ alLeer, cerrar });
+  const botonCerrar = useRef(null);
+  const alLeerActual = useRef(alLeer);
   const [error, cambiarError] = useState('');
-  callbacks.current = { alLeer, cerrar };
+  alLeerActual.current = alLeer;
   useEffect(() => {
+    botonCerrar.current?.focus();
     let activa = true;
     let control;
     async function abrir() {
       try {
+        if (!window.isSecureContext) {
+          cambiarError('Abre el panel con HTTPS para usar la cámara del celular.');
+          return;
+        }
         const [{ BrowserMultiFormatOneDReader }, { BarcodeFormat, DecodeHintType }] =
           await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
         if (!activa) return;
@@ -23,15 +29,16 @@ export function Camara({ alLeer, cerrar }) {
             if (!activa || !resultado) return;
             activa = false;
             controles.stop();
-            callbacks.current.alLeer(resultado.getText());
-            callbacks.current.cerrar();
+            alLeerActual.current(resultado.getText());
           },
         );
         if (!activa) control.stop();
-      } catch {
+      } catch (e) {
         if (activa)
           cambiarError(
-            'No se pudo abrir la cámara. Revisa el permiso o usa el lector de teclado o la captura manual.',
+            e.name === 'NotAllowedError'
+              ? 'Permite el acceso a la cámara en el navegador para escanear.'
+              : 'No se pudo abrir la cámara. Comprueba que esté disponible.',
           );
       }
     }
@@ -42,18 +49,34 @@ export function Camara({ alLeer, cerrar }) {
     };
   }, []);
   return (
-    <div className="cms-form-gestion">
-      <video
-        ref={video}
-        muted
-        playsInline
-        aria-label="Vista de cámara para leer una etiqueta"
-        className="operacion-video"
-      />
-      {error ? <p role="alert">{error}</p> : <p>Coloca el código completo frente a la cámara.</p>}
-      <button className="secundario" type="button" onClick={cerrar}>
-        Cerrar cámara
-      </button>
+    <div className="captura-camara">
+      {error ? (
+        <p className="cms-error" role="alert">
+          {error}
+        </p>
+      ) : (
+        <>
+          <div className="captura-visor">
+            <video
+              ref={video}
+              muted
+              playsInline
+              aria-label="Vista de cámara para leer una etiqueta"
+            />
+          </div>
+          <p>Centra las barras dentro del marco.</p>
+        </>
+      )}
+      <div className="operacion-acciones">
+        {error && (
+          <button type="button" onClick={usarCodigo}>
+            Ingresar código
+          </button>
+        )}
+        <button className="secundario" type="button" ref={botonCerrar} onClick={cerrar}>
+          Cerrar cámara
+        </button>
+      </div>
     </div>
   );
 }

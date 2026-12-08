@@ -1,14 +1,6 @@
 import { useState } from 'react';
-import {
-  agruparPartidas,
-  centavosDesdeDecimal,
-  faltantesRemision,
-  gramosDesdeDecimal,
-  hoyOperativo,
-  identificarEtiqueta,
-  totalesRenglones,
-} from '@simce/dominio';
-import { Camara } from './Camara.jsx';
+import { agruparPartidas, faltantesRemision, hoyOperativo, totalesRenglones } from '@simce/dominio';
+import { Captura } from './Captura.jsx';
 import { BandejaOperacion } from './BandejaOperacion.jsx';
 import { Campo, FormularioOperacion, kg, Motivo, mxn, opciones, Selector } from './controles.jsx';
 
@@ -76,219 +68,6 @@ function Cabecera({ destinos, remision, registrar, ocupado, abrir }) {
   );
 }
 
-function Captura({ remision, vista, registrar, ocupado }) {
-  const [origen, cambiarOrigen] = useState('ESCANEO');
-  const [codigo, cambiarCodigo] = useState('');
-  const [producto, cambiarProducto] = useState('');
-  const [precio, cambiarPrecio] = useState('');
-  const [lectura, cambiarLectura] = useState('');
-  const [errorLectura, cambiarErrorLectura] = useState('');
-  const [camara, cambiarCamara] = useState(false);
-  const manual = origen === 'MANUAL';
-  const { catalogo, perfil } = vista;
-  const vigente = catalogo.productos.find((p) => p.uuid === producto);
-  const precios = catalogo.precios
-    .filter((p) => p.producto_uuid === producto)
-    .toSorted((a, b) => b.vigente_desde.localeCompare(a.vigente_desde));
-  const repetida = Boolean(
-    codigo.trim() && remision.renglones.some((r) => r.codigo === codigo.trim()),
-  );
-
-  function identificar(valor) {
-    cambiarCodigo(valor);
-    cambiarPrecio('');
-    cambiarErrorLectura('');
-    cambiarLectura('');
-    try {
-      const resultado = identificarEtiqueta(valor, catalogo, perfil);
-      cambiarProducto(resultado.producto.uuid);
-      cambiarLectura(
-        `${resultado.producto.nombre} · ${mxn(resultado.importeCentavos)} en la etiqueta. Verifica el precio aplicado.`,
-      );
-    } catch (error) {
-      cambiarProducto('');
-      cambiarErrorLectura(error.message);
-    }
-  }
-
-  async function capturar(datos) {
-    const guardado = await registrar(
-      'AGREGAR_RENGLON',
-      () => ({
-        origen,
-        codigo: codigo.trim(),
-        productoUuid: producto,
-        precioUuid: precio,
-        ...(vigente ? { versionProducto: vigente.version } : {}),
-        versionPerfil: perfil.version,
-        fuentePrecio: datos.fuentePrecio ?? '',
-        motivoRevision: datos.motivoRevision ?? '',
-        confirmarRepeticion: datos.repeticion === 'on',
-        ...(manual && datos.peso ? { gramos: gramosDesdeDecimal(datos.peso) } : {}),
-        ...(manual && datos.importe ? { centavos: centavosDesdeDecimal(datos.importe) } : {}),
-        renglonUuid: uuid(),
-        partidaUuid: uuid(),
-      }),
-      remision,
-    );
-    if (guardado) {
-      cambiarCodigo('');
-      cambiarLectura('');
-      cambiarErrorLectura('');
-      cambiarProducto('');
-      cambiarPrecio('');
-    }
-    return guardado;
-  }
-
-  return (
-    <div className="operacion-captura">
-      <h3>Agregar renglón</h3>
-      <div className="cms-categorias" aria-label="Modo de captura">
-        <button
-          type="button"
-          aria-pressed={!manual}
-          onClick={() => {
-            cambiarOrigen('ESCANEO');
-            if (codigo.trim()) identificar(codigo);
-          }}
-        >
-          Escáner
-        </button>
-        <button
-          type="button"
-          aria-pressed={manual}
-          onClick={() => {
-            cambiarOrigen('MANUAL');
-            cambiarErrorLectura('');
-            cambiarCamara(false);
-          }}
-        >
-          Captura manual
-        </button>
-      </div>
-      <FormularioOperacion ocupado={ocupado} boton="Agregar renglón" accion={capturar} limpiar>
-        <Campo
-          titulo={manual ? 'Código leído (opcional)' : 'Código EAN-13'}
-          nombre="codigo"
-          inputMode="numeric"
-          value={codigo}
-          required={!manual}
-          maxLength={80}
-          onChange={(e) => {
-            cambiarCodigo(e.target.value);
-            cambiarLectura('');
-            cambiarErrorLectura('');
-            if (!manual) {
-              cambiarPrecio('');
-              cambiarProducto('');
-            }
-          }}
-          onKeyDown={(e) => {
-            if (
-              !manual &&
-              (e.key === 'Enter' || (e.key === 'Tab' && /^\d{13}$/.test(codigo.trim())))
-            ) {
-              if (e.key === 'Enter') e.preventDefault();
-              identificar(codigo);
-            }
-          }}
-        />
-        {!manual && (
-          <div className="operacion-acciones">
-            <button
-              type="button"
-              className="secundario"
-              disabled={ocupado || !codigo.trim()}
-              onClick={() => identificar(codigo)}
-            >
-              Identificar etiqueta
-            </button>
-            <button
-              type="button"
-              className="secundario"
-              disabled={ocupado || camara}
-              onClick={() => cambiarCamara(true)}
-            >
-              Leer con cámara
-            </button>
-          </div>
-        )}
-        {camara && <Camara alLeer={identificar} cerrar={() => cambiarCamara(false)} />}
-        {errorLectura && <p role="alert">{errorLectura}</p>}
-        {lectura && <p role="status">{lectura}</p>}
-        {manual && (
-          <Selector
-            titulo="Producto de la captura"
-            valores={opciones(catalogo.productos, { soloActivos: true })}
-            required
-            value={producto}
-            onChange={(e) => {
-              cambiarProducto(e.target.value);
-              cambiarPrecio('');
-            }}
-          />
-        )}
-        {producto && (
-          <Selector
-            titulo="Precio de etiquetado por kg"
-            value={precio}
-            required={!manual}
-            onChange={(e) => cambiarPrecio(e.target.value)}
-            valores={precios.map((p) => [
-              p.uuid,
-              `${mxn(p.precio_kg_centavos)} · desde ${p.vigente_desde}`,
-            ])}
-            vacio={manual ? 'Pendiente de verificar' : 'Selecciona el precio verificado'}
-          />
-        )}
-        {precio && (
-          <Campo
-            titulo="Fuente de verificación del precio"
-            nombre="fuentePrecio"
-            required
-            maxLength={160}
-            placeholder="Etiqueta o registro de etiquetado"
-          />
-        )}
-        {manual && (
-          <div className="operacion-campos">
-            <Campo
-              titulo="Peso capturado (kg)"
-              nombre="peso"
-              inputMode="decimal"
-              required={!precio}
-            />
-            <Campo
-              titulo="Importe capturado (MXN)"
-              nombre="importe"
-              inputMode="decimal"
-              required={!precio}
-            />
-          </div>
-        )}
-        {manual && !precio && (
-          <p>
-            Puedes guardar el peso e importe en el borrador. Verifica el precio antes del cierre.
-          </p>
-        )}
-        {repetida && (
-          <label className="cms-check">
-            <input type="checkbox" name="repeticion" required /> Confirmo que este código
-            corresponde a otra pieza.
-          </label>
-        )}
-        {precio && (
-          <details className="cms-medios">
-            <summary>Justificar una diferencia de peso e importe</summary>
-            <Motivo nombre="motivoRevision" requerido={false} />
-          </details>
-        )}
-      </FormularioOperacion>
-    </div>
-  );
-}
-
 function Detalle({ remision, vista, registrar, ocupado, administra, usuario, descargar, abrir }) {
   const total = totalesRenglones(remision.renglones);
   const partidas = agruparPartidas(remision.renglones);
@@ -303,7 +82,7 @@ function Detalle({ remision, vista, registrar, ocupado, administra, usuario, des
     <article aria-labelledby="titulo-detalle-remision">
       <header className="cms-detalle-encabezado">
         <div className="cms-detalle-folio">
-          <span>{folio(remision)}</span>
+          {(remision.folioFinal || remision.folioProvisional) && <span>{folio(remision)}</span>}
           <EstadoRemision estado={remision.estado} />
         </div>
         <h2 id="titulo-detalle-remision">{remision.destinoNombre}</h2>
@@ -314,6 +93,7 @@ function Detalle({ remision, vista, registrar, ocupado, administra, usuario, des
       </header>
       {borrador && (
         <>
+          <Captura {...{ remision, vista, registrar, ocupado }} />
           <details className="cms-medios">
             <summary>Editar encabezado</summary>
             <Cabecera
@@ -322,7 +102,6 @@ function Detalle({ remision, vista, registrar, ocupado, administra, usuario, des
               {...{ remision, registrar, ocupado, abrir }}
             />
           </details>
-          <Captura {...{ remision, vista, registrar, ocupado }} />
         </>
       )}
       <h3>Partidas y totales</h3>

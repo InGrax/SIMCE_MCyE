@@ -8,12 +8,40 @@
   background: #fff;
   border-radius: 14px 14px 0 0;
 }
+.operacion-barra.cms-bandeja-barra {
+  padding-block: 0;
+}
+.operacion-sincronizacion {
+  flex: 1;
+}
+.operacion-sincronizacion summary {
+  padding-block: 10px;
+}
+.operacion-sinc-etiqueta {
+  margin-inline-start: 10px;
+  font-size: 0.875rem;
+  color: #625650;
+}
+.operacion-senal {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-inline: 3px 6px;
+  background: #966918;
+}
+.operacion-senal[data-conectado='true'] {
+  background: #347751;
+}
 .operacion-barra small {
   display: block;
   margin-top: 4px;
 }
 .operacion-barra .operacion-acciones {
-  margin-block: 0;
+  margin-block: 8px 12px;
+}
+.cms .operacion-selector {
+  display: none;
 }
 .operacion-campos {
   display: grid;
@@ -69,11 +97,102 @@
 .operacion-lista > li > button.cms-bandeja-fila {
   width: 100%;
 }
-.operacion-video {
-  width: min(100%, 380px);
-  min-height: 120px;
+.operacion-captura {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #dfcec8;
+  border-radius: 10px;
+  padding: clamp(12px, 2vw, 20px);
+  background: #faf7f5;
+}
+.captura-cabecera {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.captura-cabecera h3,
+.captura-lectura h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.captura-metodos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cms .captura-metodos .secundario {
+  padding-inline: 6px;
+}
+.captura-abrir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.captura-codigo,
+.operacion-captura > .cms-form-gestion {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.cms .operacion-captura :is(label, details, p) {
+  margin: 0;
+}
+.operacion-captura details {
+  padding: 0 10px;
+  background: #fff;
+}
+.operacion-captura .operacion-campos {
+  gap: 10px;
+}
+.captura-confirmacion,
+.captura-lectura {
+  border-inline-start: 3px solid #347751;
+  border-radius: 4px;
+  padding: 8px 12px;
+  background: #edf4ef;
+  color: #264b35;
+}
+.captura-lectura small {
+  font-variant-numeric: tabular-nums;
+}
+.captura-visor {
+  position: relative;
+  width: min(100%, 420px);
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  overflow: hidden;
   border-radius: 8px;
   background: #241d1d;
+}
+.captura-visor video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.captura-visor::after {
+  content: '';
+  position: absolute;
+  inset: 25% 8%;
+  border: 2px solid white;
+  border-radius: 6px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 32%);
+  pointer-events: none;
+}
+.captura-camara {
+  display: grid;
+  gap: 8px;
+}
+.captura-camara .operacion-acciones {
+  margin: 0;
 }
 .operacion-datos {
   white-space: pre-wrap;
@@ -114,24 +233,40 @@
 }
 @media (max-width: 760px) {
   .operacion-barra {
-    gap: 8px;
+    position: static;
   }
-  .operacion-barra strong {
+  .operacion-barra strong,
+  .cms .operacion-selector {
     font-size: 0.875rem;
   }
-  .operacion > .cms-bandeja-barra > .cms-categorias {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .operacion-herramientas.cms-bandeja-barra {
+    padding-block: 6px;
+  }
+  .cms .operacion-selector {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     width: 100%;
+    margin: 0;
   }
-  .cms .operacion > .cms-bandeja-barra > .cms-categorias button {
-    justify-content: center;
-    padding-inline: 4px;
-    font-size: 0.875rem;
+  .cms .operacion-selector select {
+    flex: 1;
+    min-height: 44px;
+    font-size: 1rem;
   }
-}
-@media (max-width: 360px) {
-  .operacion > .cms-bandeja-barra > .cms-categorias {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .operacion-herramientas .cms-categorias {
+    display: none;
+  }
+  .operacion .cms-bandeja-detalle {
+    padding: 12px;
+    scroll-margin-top: 8px;
+  }
+  .operacion .cms-detalle-encabezado {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+  }
+  .operacion-captura + .cms-medios {
+    margin-block: 12px;
+    padding: 0 12px;
   }
 }
