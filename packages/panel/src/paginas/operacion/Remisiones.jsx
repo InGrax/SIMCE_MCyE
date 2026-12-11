@@ -93,7 +93,7 @@ function Detalle({ remision, vista, registrar, ocupado, administra, usuario, des
       </header>
       {borrador && (
         <>
-          <Captura {...{ remision, vista, registrar, ocupado }} />
+          <Captura {...{ remision, vista, registrar, ocupado, usuario }} />
           <details className="cms-medios">
             <summary>Editar encabezado</summary>
             <Cabecera

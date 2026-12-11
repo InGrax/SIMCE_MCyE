@@ -97,7 +97,14 @@ function CampoCatalogo({ nombre, etiqueta, registros, actual }) {
   );
 }
 
-function FichaProducto({ producto, clasificaciones, ocupado, ejecutar, guardar }) {
+export function FichaProducto({
+  producto,
+  sugerencia,
+  clasificaciones,
+  ocupado,
+  ejecutar,
+  guardar,
+}) {
   const longitudPlu = clasificaciones.perfil?.longitudPlu ?? 6;
   const faltanCatalogos =
     !producto &&
@@ -123,7 +130,12 @@ function FichaProducto({ producto, clasificaciones, ocupado, ejecutar, guardar }
     >
       <label>
         Nombre del producto
-        <input name="nombre" required maxLength={120} defaultValue={producto?.nombre} />
+        <input
+          name="nombre"
+          required
+          maxLength={120}
+          defaultValue={producto?.nombre ?? sugerencia?.nombre}
+        />
       </label>
       <CampoCatalogo
         nombre="linea_uuid"
@@ -146,6 +158,7 @@ function FichaProducto({ producto, clasificaciones, ocupado, ejecutar, guardar }
           PLU ({longitudPlu} dígitos)
           <input
             name="plu"
+            defaultValue={sugerencia?.plu}
             required
             inputMode="numeric"
             pattern={`[0-9]{${longitudPlu}}`}

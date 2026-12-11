@@ -9,6 +9,9 @@ export function Camara({ alLeer, cerrar, usarCodigo }) {
   useEffect(() => {
     botonCerrar.current?.focus();
     let activa = true;
+    let procesando = false;
+    let ultimoCodigo = '';
+    let cuadrosVacios = 0;
     let control;
     async function abrir() {
       try {
@@ -21,15 +24,26 @@ export function Camara({ alLeer, cerrar, usarCodigo }) {
         if (!activa) return;
         const lector = new BrowserMultiFormatOneDReader(
           new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13]]]),
+          { delayBetweenScanAttempts: 200, delayBetweenScanSuccess: 250 },
         );
         control = await lector.decodeFromConstraints(
           { audio: false, video: { facingMode: { ideal: 'environment' } } },
           video.current,
-          (resultado, _error, controles) => {
-            if (!activa || !resultado) return;
-            activa = false;
-            controles.stop();
-            alLeerActual.current(resultado.getText());
+          async (resultado) => {
+            if (!activa || procesando) return;
+            if (!resultado) {
+              if (++cuadrosVacios >= 2) ultimoCodigo = '';
+              return;
+            }
+            cuadrosVacios = 0;
+            const codigo = resultado.getText();
+            if (codigo === ultimoCodigo) return;
+            procesando = true;
+            try {
+              if (await alLeerActual.current(codigo)) ultimoCodigo = codigo;
+            } finally {
+              procesando = false;
+            }
           },
         );
         if (!activa) control.stop();
@@ -64,7 +78,7 @@ export function Camara({ alLeer, cerrar, usarCodigo }) {
               aria-label="Vista de cámara para leer una etiqueta"
             />
           </div>
-          <p>Centra las barras dentro del marco.</p>
+          <p>Enfoca una etiqueta a la vez. Retira la pieza al ver la confirmación.</p>
         </>
       )}
       <div className="operacion-acciones">

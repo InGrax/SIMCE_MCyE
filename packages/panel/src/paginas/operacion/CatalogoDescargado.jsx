@@ -1,7 +1,12 @@
 import { useState } from 'react';
-import { hoyOperativo, identificarEtiqueta } from '@simce/dominio';
+import {
+  calcularPesoDesdeImporte,
+  hoyOperativo,
+  identificarEtiqueta,
+  precioVigenteBascula,
+} from '@simce/dominio';
 import { BandejaOperacion } from './BandejaOperacion.jsx';
-import { Campo, FormularioOperacion, mxn, opciones, Selector } from './controles.jsx';
+import { Campo, FormularioOperacion, kg, mxn, opciones, Selector } from './controles.jsx';
 
 export function CatalogoDescargado({ vista, ocupado }) {
   const [seleccion, cambiarSeleccion] = useState('');
@@ -128,8 +133,12 @@ export function ComprobarEtiqueta({ vista, ocupado, intentar }) {
               const lectura = identificarEtiqueta(datos.codigo, vista.catalogo, vista.perfil);
               if (lectura.producto.uuid !== datos.producto)
                 throw new Error('El PLU de la etiqueta corresponde a otro producto.');
+              const precio = precioVigenteBascula(lectura.precios, lectura.producto.uuid);
+              const comparacion = precio
+                ? `Con ${mxn(precio.precio_kg_centavos)}/kg en el catálogo, el peso calculado es ${kg(calcularPesoDesdeImporte({ importeCentavos: lectura.importeCentavos, precioKgCentavos: precio.precio_kg_centavos, resolucionGramos: vista.perfil.resolucionGramos }))}. Compara ambos valores con la etiqueta impresa.`
+                : 'Registra un precio para comprobar el peso.';
               cambiarResultado(
-                `Coincide con ${lectura.producto.nombre} · PLU ${lectura.plu} · importe leído ${mxn(lectura.importeCentavos)}.`,
+                `Coincide con ${lectura.producto.nombre} · PLU ${lectura.plu} · importe leído ${mxn(lectura.importeCentavos)}. ${comparacion}`,
               );
             })
           }

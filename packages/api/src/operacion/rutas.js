@@ -4,6 +4,7 @@ import {
   calcularRenglon,
   fechaOperativa,
   identificarEtiqueta,
+  prepararEscaneoContinuo,
   rolesOperativos,
   rolesResponsables,
   saldoPorProducto,
@@ -62,7 +63,15 @@ export function crearRutasOperacion({ auth, operacion }) {
     res.json(
       calcularRenglon(
         estado,
-        { ...datos, origen: 'ESCANEO', renglonUuid: randomUUID(), partidaUuid: randomUUID() },
+        {
+          ...datos,
+          ...(datos.automatico === true
+            ? prepararEscaneoContinuo(datos.codigo, estado.catalogo, estado.perfil)
+            : {}),
+          origen: 'ESCANEO',
+          renglonUuid: randomUUID(),
+          partidaUuid: randomUUID(),
+        },
         {
           usuario: req.usuario,
           momento: new Date().toISOString(),

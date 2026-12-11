@@ -8,6 +8,45 @@ import {
 import { escenario } from './operacion.fixture.js';
 
 describe('captura y cierre operativo', () => {
+  it('requiere la programación vigente y resuelve una lectura pendiente en el mismo guardado', () => {
+    const s = escenario();
+    s.precio.vigente_desde = '2026-11-01';
+    s.crearRemision();
+    const datos = s.renglon({
+      automatico: true,
+      origen: 'ESCANEO',
+      codigo: '2010101086955',
+      versionProducto: 1,
+      versionPerfil: 'EAN13-6PLU-5IMP-v1',
+    });
+    expect(() => s.cambiarRemision('AGREGAR_RENGLON', datos)).toThrowError(
+      expect.objectContaining({ codigo: 'PRECIO_SIN_PROGRAMAR' }),
+    );
+    const etiquetaUuid = s.comando().operacionUuid;
+    s.cambiarRemision('APARTAR_ETIQUETA', {
+      etiquetaUuid,
+      codigo: datos.codigo,
+      motivo: 'Por verificar',
+    });
+    expect(() => s.cambiarRemision('CERRAR_REMISION')).toThrowError(
+      expect.objectContaining({ codigo: 'ETIQUETAS_PENDIENTES' }),
+    );
+    s.producto.precio_bascula_uuid = s.precio.uuid;
+    const remision = s.cambiarRemision('AGREGAR_RENGLON', { ...datos, etiquetaUuid });
+    expect(remision.etiquetasPendientes).toEqual([]);
+    expect(remision.renglones).toMatchObject([
+      { gramos: 470, centavos: 8695, fuentePrecio: 'Programación confirmada de báscula' },
+    ]);
+    s.estado.catalogo.precios.push({
+      ...s.precio,
+      vigente_desde: '2026-11-14',
+      precio_kg_centavos: 19500,
+      uuid: s.comando().operacionUuid,
+    });
+    expect(() =>
+      s.cambiarRemision('AGREGAR_RENGLON', { ...datos, confirmarRepeticion: true }),
+    ).toThrowError(expect.objectContaining({ codigo: 'PRECIO_SIN_PROGRAMAR' }));
+  });
   it('cierra, congela precios y cancela con una reversión por salida', () => {
     const s = escenario();
     s.ejecutar(s.comando('ABRIR_EXISTENCIA', s.inventario()));

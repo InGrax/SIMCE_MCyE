@@ -5,6 +5,7 @@ import { consultarApi } from '../../servicios/sesion.js';
 import { CatalogoOperativo } from '../CatalogoOperativo.jsx';
 import { CatalogoDescargado, ComprobarEtiqueta } from './CatalogoDescargado.jsx';
 import { Conflictos } from './Conflictos.jsx';
+import { Bascula } from './Bascula.jsx';
 import { Inventario } from './Inventario.jsx';
 import { Remisiones } from './Remisiones.jsx';
 import { Reportes } from './Reportes.jsx';
@@ -16,6 +17,7 @@ const secciones = [
   ['remisiones', 'Remisiones'],
   ['inventario', 'Inventario'],
   ['catalogo', 'Catálogo'],
+  ['bascula', 'PLU y báscula'],
   ['reportes', 'Reportes'],
   ['conflictos', 'Por revisar'],
   ['respaldo', 'Respaldo'],
@@ -326,6 +328,13 @@ export function OperacionesPanel({
             ? 'Descargando catálogo y movimientos…'
             : 'Sincroniza para descargar el catálogo operativo.'}
         </p>
+      ) : seccion === 'bascula' ? (
+        <Bascula
+          {...{ vista, intentar, sincronizar }}
+          editar={conectado && administra}
+          ocupado={ocupado || sincronizando}
+          abrirCatalogo={() => abrirSeccion('catalogo')}
+        />
       ) : seccion === 'catalogo' ? (
         <>
           <CatalogoDescargado {...{ vista, ocupado }} />

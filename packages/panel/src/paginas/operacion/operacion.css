@@ -1,6 +1,16 @@
 .operacion {
   overflow-wrap: anywhere;
 }
+.bascula-panel {
+  padding: clamp(12px, 2vw, 24px);
+}
+.bascula-panel ol {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+}
+.bascula-panel ol > li {
+  margin-block: 8px;
+}
 .operacion-barra {
   position: sticky;
   top: 0;

@@ -13,7 +13,7 @@ import { crearRutasCms } from '../packages/api/src/cms/rutas.js';
 import { crearAlmacenOperacion } from '../packages/api/src/operacion/almacen.js';
 import { crearServicioOperacion } from '../packages/api/src/operacion/servicio.js';
 
-function videoDePrueba() {
+function fotogramaEtiqueta(ean) {
   const codigos = [
     '0001101',
     '0011001',
@@ -27,13 +27,17 @@ function videoDePrueba() {
     '0001011',
   ];
   const invertir = (bits) => [...bits].map((b) => (b === '0' ? '1' : '0')).join('');
-  const izquierda = [...'010101']
+  const izquierda = [...ean.slice(1, 7)]
     .map((d, i) =>
       'LLGGLG'[i] === 'L' ? codigos[d] : [...invertir(codigos[d])].reverse().join(''),
     )
     .join('');
   const barras =
-    '101' + izquierda + '01010' + [...'086955'].map((d) => invertir(codigos[d])).join('') + '101';
+    '101' +
+    izquierda +
+    '01010' +
+    [...ean.slice(7)].map((d) => invertir(codigos[d])).join('') +
+    '101';
   const ancho = 640;
   const alto = 480;
   const cuadro = Buffer.alloc(ancho * alto * 1.5, 128);
@@ -41,10 +45,13 @@ function videoDePrueba() {
   for (let y = 126; y < 354; y++)
     for (const [i, barra] of [...barras].entries())
       if (barra === '1') cuadro.fill(16, y * ancho + 82 + i * 5, y * ancho + 87 + i * 5);
-  const fotograma = Buffer.concat([Buffer.from('FRAME\n'), cuadro]);
+  return Buffer.concat([Buffer.from('FRAME\n'), cuadro]);
+}
+function videoDePrueba() {
   return Buffer.concat([
-    Buffer.from('YUV4MPEG2 W640 H480 F15:1 Ip A1:1 C420jpeg\n'),
-    ...Array(8).fill(fotograma),
+    Buffer.from('YUV4MPEG2 W640 H480 F5:1 Ip A1:1 C420jpeg\n'),
+    ...Array(15).fill(fotogramaEtiqueta('2010101086955')),
+    ...Array(60).fill(fotogramaEtiqueta('2010102010003')),
   ]);
 }
 
@@ -102,6 +109,19 @@ await guardar('precios', {
   revision_documentos: false,
 });
 const operacion = crearServicioOperacion(crearAlmacenOperacion(almacen, catalogo));
+const otroProducto = await guardar('productos', {
+  ...producto,
+  uuid: randomUUID(),
+  plu: '010199',
+  nombre: 'Chorizo de prueba',
+});
+await guardar('precios', {
+  uuid: randomUUID(),
+  producto_uuid: otroProducto.uuid,
+  precio_kg_centavos: 10000,
+  vigente_desde: '2025-01-01',
+  revision_documentos: false,
+});
 const origenes = [];
 const auth = await crearAutenticacion({
   almacen,
@@ -159,6 +179,16 @@ try {
   await navegacion.getByRole('button', { name: 'Operación', exact: true }).click();
   const herramienta = pagina.getByRole('combobox', { name: 'Herramienta' });
   await pagina.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await herramienta.selectOption('bascula');
+  await pagina.getByRole('button', { name: /010199 · Chorizo de prueba/ }).click();
+  await pagina.getByText('Cambiar PLU', { exact: true }).click();
+  await pagina.getByLabel('Nuevo PLU').fill('010102');
+  await pagina.getByRole('button', { name: 'Guardar nuevo PLU' }).click();
+  for (const plu of ['010101', '010102']) {
+    await pagina.getByRole('button', { name: new RegExp(plu + ' · .*Por confirmar') }).click();
+    await pagina.getByRole('button', { name: 'Confirmar precio en báscula' }).click();
+    await pagina.getByRole('button', { name: new RegExp(plu + ' · .*Confirmado') }).waitFor();
+  }
   await pagina.getByText('Sincronización', { exact: true }).click();
   await pagina.getByRole('button', { name: 'Preparar dispositivo' }).click();
   await pagina.getByText(/Dispositivo preparado para continuar/).waitFor();
@@ -181,7 +211,6 @@ try {
   await pagina.getByLabel('Folio de la hoja en papel (opcional)').fill('P-01');
   await pagina.getByRole('button', { name: 'Crear borrador' }).click();
   const camara = pagina.getByRole('button', { name: 'Leer con cámara' });
-  const siguiente = pagina.getByRole('button', { name: 'Escanear siguiente' });
   const agregar = pagina.getByRole('button', { name: 'Agregar a la remisión', exact: true });
   await camara.waitFor();
   const caja = await camara.boundingBox();
@@ -204,35 +233,24 @@ try {
   const ean = pagina.getByLabel('Código EAN-13', { exact: true });
   await ean.fill('2000000086958');
   await ean.press('Enter');
-  await pagina
-    .getByRole('alert')
-    .filter({ hasText: 'El código no identifica un producto' })
-    .waitFor();
-  await pagina.getByRole('button', { name: 'Captura manual', exact: true }).click();
+  await pagina.getByText(/El código no identifica un producto/).waitFor();
+  await pagina.getByRole('button', { name: 'Revisar etiqueta' }).click();
   assert.equal(await pagina.getByLabel('Código leído (opcional)').inputValue(), '2000000086958');
-  await pagina.getByRole('button', { name: 'Cambiar método' }).tap();
-  await pagina.getByRole('button', { name: 'Ingresar código' }).tap();
+  await pagina.getByRole('button', { name: 'Omitir lectura' }).tap();
+  await camara.tap();
+  await pagina.getByText('Total de remisión 0.470 kg · $86.95 MXN').waitFor();
+  await pagina.getByText('Total de remisión 0.570 kg · $96.95 MXN').waitFor();
+  assert.equal(await pagina.locator('video').count(), 1);
+  assert.equal(await agregar.isVisible(), false);
+  await pagina.getByRole('button', { name: 'Cerrar cámara' }).click();
+  await pagina.getByRole('button', { name: 'Deshacer última lectura' }).click();
+  await pagina.getByRole('button', { name: 'Ingresar código' }).click();
   await ean.fill('2010101086955');
   await ean.press('Enter');
-  await pagina.getByText('$86.95 MXN en la etiqueta').waitFor();
-  await pagina.getByRole('button', { name: 'Cambiar etiqueta' }).tap();
-  await camara.tap();
-  await pagina.getByRole('heading', { name: producto.nombre, exact: true }).waitFor();
-  await pagina.getByText('$86.95 MXN en la etiqueta').waitFor();
-  assert.equal(await pagina.locator('video').count(), 0);
-  await pagina
-    .getByRole('combobox', { name: 'Precio de etiquetado por kg' })
-    .selectOption({ label: '$185.00 MXN · desde 2025-01-01' });
+  await pagina.getByRole('button', { name: 'Contar otra pieza' }).waitFor();
+  await pagina.getByRole('button', { name: 'Omitir lectura' }).click();
+  await pagina.getByRole('button', { name: 'Cambiar método' }).click();
   const fuente = pagina.getByLabel('¿Dónde verificaste el precio?');
-  await fuente.selectOption('Etiqueta del producto');
-  await agregar.tap();
-  await pagina.getByText('Total de remisión 0.470 kg · $86.95 MXN').waitFor();
-  await pagina.getByText(`Agregado a la remisión · ${producto.nombre}`).waitFor();
-  await siguiente.tap();
-  const repetida = pagina.getByRole('checkbox', { name: /corresponde a otra pieza/ });
-  await repetida.waitFor();
-  assert.equal(await repetida.evaluate((campo) => campo.validity.valueMissing), true);
-  await pagina.getByRole('button', { name: 'Cambiar etiqueta' }).tap();
   await pagina.getByRole('button', { name: 'Captura manual', exact: true }).click();
   await pagina
     .getByRole('combobox', { name: 'Producto de la captura' })
@@ -250,14 +268,14 @@ try {
   await pagina.getByText('Total de remisión 1.000 kg · $185.00 MXN').waitFor();
   await pagina.getByText(/Existencia insuficiente al cierre.*0\.500 kg/).waitFor();
   await pagina.getByRole('button', { name: 'Cerrar remisión', exact: true }).click();
-  await pagina.getByText(/Sin conexión · 5 pendientes/).waitFor();
+  await pagina.getByText(/Sin conexión · 11 pendientes/).waitFor();
   await herramienta.selectOption('respaldo');
   const copia = await descargar('Exportar respaldo local');
   await pagina
     .getByLabel('Seleccionar respaldo local')
     .setInputFiles({ name: copia.nombre, mimeType: 'application/json', buffer: copia.bytes });
   await pagina.getByRole('button', { name: 'Restaurar operaciones' }).click();
-  await pagina.getByText(/0 recuperadas · 5 duplicadas/).waitFor();
+  await pagina.getByText(/0 recuperadas · 11 duplicadas/).waitFor();
   await pagina.reload();
   const listado = pagina.getByRole('region', {
     name: 'Histórico de remisiones',
@@ -314,7 +332,7 @@ try {
   assert.equal(estado.remisiones[0].renglones[0].gramos, 470);
   assert.deepEqual(
     estado.remisiones[0].renglones.map((r) => r.fuentePrecio),
-    ['Etiqueta del producto', 'Registro de etiquetado de prueba'],
+    ['Programación confirmada de báscula', 'Registro de etiquetado de prueba'],
   );
   assert.equal(estado.remisiones[0].faltantes[0].gramos, 500);
   assert.equal(estado.movimientos.filter((m) => m.tipo === 'SALIDA').length, 2);

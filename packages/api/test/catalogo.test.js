@@ -183,6 +183,27 @@ describe.each(modos)('catálogo operativo con almacenamiento %s', (modo) => {
       .expect(200);
     await api('operador', 'get', `/productos/plu/${plu}`).expect(409);
     await api('admin', 'post', '/productos').send(datos).expect(409);
+    const rutaBascula = rutaProducto + '/bascula';
+    const nuevoPlu = String(randomInt(100_000, 999_999));
+    await api('operador', 'patch', rutaBascula).send({ version: 2, plu: nuevoPlu }).expect(403);
+    await api('admin', 'patch', rutaBascula).send({ version: 2, plu: '000000' }).expect(422);
+    await api('responsable', 'patch', rutaBascula).send({ version: 1, plu: nuevoPlu }).expect(409);
+    await api('responsable', 'patch', rutaBascula).send({ version: 2, plu: nuevoPlu }).expect(200);
+    await api('admin', 'post', '/productos').send(datos).expect(409);
+    await api('admin', 'patch', rutaProducto)
+      .send({ ...datos, plu: nuevoPlu, activo: true, version: 3 })
+      .expect(200);
+    await api('admin', 'patch', rutaBascula)
+      .send({ version: 4, precioUuid: segundoPrecio.uuid })
+      .expect(409);
+    await api('responsable', 'patch', rutaBascula)
+      .send({ version: 4, precioUuid: primerPrecio.uuid })
+      .expect(200);
+    expect(
+      (await api('operador', 'get', '/productos/plu/' + nuevoPlu).expect(200)).body
+        .precio_bascula_uuid,
+    ).toBe(primerPrecio.uuid);
+    await api('operador', 'get', '/productos/plu/' + plu).expect(404);
     expect((await api('admin', 'get', '/cms/auditoria').expect(200)).body).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

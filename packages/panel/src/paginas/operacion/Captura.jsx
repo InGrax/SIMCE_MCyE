@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react';
-import { centavosDesdeDecimal, gramosDesdeDecimal, identificarEtiqueta } from '@simce/dominio';
+import {
+  calcularRenglon,
+  centavosDesdeDecimal,
+  gramosDesdeDecimal,
+  identificarEtiqueta,
+  prepararEscaneoContinuo,
+} from '@simce/dominio';
 import { Camara } from './Camara.jsx';
-import { Campo, FormularioOperacion, Motivo, mxn, opciones, Selector } from './controles.jsx';
+import { Campo, FormularioOperacion, kg, Motivo, mxn, opciones, Selector } from './controles.jsx';
 
 function FuentePrecio() {
   const [fuente, cambiarFuente] = useState('');
@@ -26,7 +32,7 @@ function FuentePrecio() {
   );
 }
 
-export function Captura({ remision, vista, registrar, ocupado }) {
+export function Captura({ remision, vista, registrar, ocupado, usuario }) {
   const [metodo, cambiarMetodo] = useState(() =>
     matchMedia('(max-width: 760px)').matches ? 'inicio' : 'codigo',
   );
@@ -35,7 +41,10 @@ export function Captura({ remision, vista, registrar, ocupado }) {
   const [precio, cambiarPrecio] = useState('');
   const [lectura, cambiarLectura] = useState(null);
   const [error, cambiarError] = useState('');
-  const [agregado, cambiarAgregado] = useState('');
+  const [mensajeLectura, cambiarMensajeLectura] = useState('');
+  const [pendienteId, elegirPendiente] = useState('');
+  const [ultimoId, guardarUltimoId] = useState('');
+  const leyendo = useRef(false);
   const primerControl = useRef(null);
   const tituloLectura = useRef(null);
   const manual = metodo === 'manual';
@@ -51,28 +60,91 @@ export function Captura({ remision, vista, registrar, ocupado }) {
   function elegir(metodoNuevo) {
     if (lectura) cambiarCodigo('');
     cambiarMetodo(metodoNuevo);
+    elegirPendiente('');
     cambiarProducto('');
     cambiarPrecio('');
     cambiarLectura(null);
     cambiarError('');
-    cambiarAgregado('');
+    cambiarMensajeLectura('');
     requestAnimationFrame(() => primerControl.current?.focus());
   }
 
-  function identificar(valor) {
-    cambiarCodigo(valor);
-    cambiarAgregado('');
-    cambiarError('');
+  function revisar(etiqueta) {
+    elegir('manual');
+    elegirPendiente(etiqueta.uuid);
+    cambiarCodigo(etiqueta.codigo);
     try {
-      const resultado = identificarEtiqueta(valor, catalogo, perfil);
-      cambiarProducto(resultado.producto.uuid);
-      cambiarLectura(resultado);
+      const leida = identificarEtiqueta(etiqueta.codigo, catalogo, perfil);
+      cambiarMetodo('revision');
+      cambiarProducto(leida.producto.uuid);
+      cambiarLectura(leida);
       requestAnimationFrame(() => tituloLectura.current?.focus());
-    } catch (e) {
-      cambiarMetodo('codigo');
-      cambiarError(e.message);
-      if (metodo === 'camara') requestAnimationFrame(() => primerControl.current?.focus());
+    } catch {
+      // Las etiquetas genéricas requieren elegir el producto.
     }
+  }
+
+  async function identificar(valor, pendiente = null) {
+    if (ocupado || leyendo.current) return false;
+    leyendo.current = true;
+    try {
+      return await procesarLectura(valor, pendiente);
+    } finally {
+      leyendo.current = false;
+    }
+  }
+
+  async function procesarLectura(valor, pendiente) {
+    cambiarMensajeLectura('');
+    cambiarError('');
+    let payload;
+    let renglon;
+    try {
+      payload = {
+        ...prepararEscaneoContinuo(valor, catalogo, perfil),
+        confirmarRepeticion: Boolean(pendiente),
+        ...(pendiente ? { etiquetaUuid: pendiente.uuid } : {}),
+        renglonUuid: crypto.randomUUID(),
+        partidaUuid: crypto.randomUUID(),
+      };
+      renglon = calcularRenglon(
+        vista,
+        payload,
+        { usuario, perfil, momento: new Date().toISOString() },
+        remision.renglones,
+      );
+    } catch (e) {
+      if (pendiente || e.name !== 'ErrorDominio') {
+        cambiarError(e.message);
+        return false;
+      }
+      const guardado = await registrar(
+        'APARTAR_ETIQUETA',
+        () => ({
+          etiquetaUuid: crypto.randomUUID(),
+          codigo: valor.trim(),
+          motivo: e.message,
+        }),
+        remision,
+        cambiarError,
+      );
+      if (guardado) {
+        cambiarCodigo('');
+        cambiarMensajeLectura(
+          `Etiqueta por revisar · ${valor.trim()}. Puedes escanear la siguiente pieza.`,
+        );
+      }
+      return Boolean(guardado);
+    }
+    const guardado = await registrar('AGREGAR_RENGLON', () => payload, remision, cambiarError);
+    if (guardado) {
+      cambiarCodigo('');
+      cambiarMensajeLectura(
+        `Agregado · ${renglon.productoNombre} · ${kg(renglon.gramos)} · ${mxn(renglon.centavos)}`,
+      );
+      guardarUltimoId(renglon.uuid);
+    }
+    return Boolean(guardado);
   }
 
   async function capturar(datos) {
@@ -92,15 +164,16 @@ export function Captura({ remision, vista, registrar, ocupado }) {
         ...(manual && datos.peso ? { gramos: gramosDesdeDecimal(datos.peso) } : {}),
         ...(manual && datos.importe ? { centavos: centavosDesdeDecimal(datos.importe) } : {}),
         renglonUuid: crypto.randomUUID(),
+        ...(pendienteId ? { etiquetaUuid: pendienteId } : {}),
         partidaUuid: crypto.randomUUID(),
       }),
       remision,
       cambiarError,
     );
     if (guardado) {
-      elegir(metodo === 'camara' ? 'inicio' : metodo);
+      elegir(pendienteId ? 'inicio' : metodo);
       cambiarCodigo('');
-      cambiarAgregado(vigente.nombre);
+      cambiarMensajeLectura(`Agregado · ${vigente.nombre}`);
     }
     return guardado;
   }
@@ -120,9 +193,9 @@ export function Captura({ remision, vista, registrar, ocupado }) {
           </button>
         )}
       </header>
-      {agregado && (
+      {mensajeLectura && (
         <p className="captura-confirmacion" role="status">
-          Agregado a la remisión · {agregado}
+          {mensajeLectura}
         </p>
       )}
       {metodo === 'inicio' && (
@@ -146,7 +219,7 @@ export function Captura({ remision, vista, registrar, ocupado }) {
               <path d="M3 8h4l2-3h6l2 3h4v12H3z" strokeLinejoin="round" />
               <circle cx="12" cy="13.5" r="3.2" />
             </svg>
-            {agregado ? 'Escanear siguiente' : 'Leer con cámara'}
+            Leer con cámara
           </button>
           <button className="secundario" type="button" onClick={() => elegir('codigo')}>
             Ingresar código
@@ -157,11 +230,89 @@ export function Captura({ remision, vista, registrar, ocupado }) {
         </div>
       )}
       {metodo === 'camara' && !lectura && (
-        <Camara
-          alLeer={identificar}
-          cerrar={() => elegir('inicio')}
-          usarCodigo={() => elegir('codigo')}
-        />
+        <>
+          <Camara
+            alLeer={identificar}
+            cerrar={() => elegir('inicio')}
+            usarCodigo={() => elegir('codigo')}
+          />
+          <p>{remision.renglones.length} piezas en la remisión</p>
+          {error && (
+            <p className="cms-error" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+      {ultimoId && remision.renglones.at(-1)?.uuid === ultimoId && (
+        <button
+          type="button"
+          className="secundario"
+          disabled={ocupado}
+          onClick={() =>
+            registrar(
+              'QUITAR_RENGLON',
+              () => ({ renglonUuid: ultimoId }),
+              remision,
+              cambiarError,
+            ).then((ok) => {
+              if (ok) {
+                guardarUltimoId('');
+                cambiarMensajeLectura('');
+              }
+            })
+          }
+        >
+          Deshacer última lectura
+        </button>
+      )}
+      {Boolean(remision.etiquetasPendientes?.length) && (
+        <section aria-label="Etiquetas por revisar">
+          <h4>Por revisar · {remision.etiquetasPendientes.length}</h4>
+          <ul className="operacion-lista">
+            {remision.etiquetasPendientes.map((etiqueta) => (
+              <li key={etiqueta.uuid}>
+                <strong>{etiqueta.codigo}</strong>
+                <span>{etiqueta.motivo}</span>
+                <div className="operacion-acciones">
+                  {remision.renglones.some((r) => r.codigo === etiqueta.codigo) && (
+                    <button
+                      type="button"
+                      disabled={ocupado}
+                      onClick={() => identificar(etiqueta.codigo, etiqueta)}
+                    >
+                      Contar otra pieza
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secundario"
+                    disabled={ocupado}
+                    onClick={() => revisar(etiqueta)}
+                  >
+                    Revisar etiqueta
+                  </button>
+                  <button
+                    type="button"
+                    className="secundario"
+                    disabled={ocupado}
+                    onClick={async () => {
+                      const ok = await registrar(
+                        'DESCARTAR_ETIQUETA',
+                        () => ({ etiquetaUuid: etiqueta.uuid }),
+                        remision,
+                        cambiarError,
+                      );
+                      if (ok && pendienteId === etiqueta.uuid) elegir('inicio');
+                    }}
+                  >
+                    Omitir lectura
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {metodo === 'codigo' && !lectura && (
         <form
@@ -182,10 +333,11 @@ export function Captura({ remision, vista, registrar, ocupado }) {
             onChange={(e) => {
               cambiarCodigo(e.target.value);
               cambiarError('');
-              cambiarAgregado('');
+              cambiarMensajeLectura('');
             }}
             onKeyDown={(e) => {
               if (e.key === 'Tab' && !e.shiftKey && !error && /^\d{13}$/.test(codigo.trim())) {
+                e.preventDefault();
                 identificar(codigo);
               }
             }}
@@ -196,7 +348,7 @@ export function Captura({ remision, vista, registrar, ocupado }) {
             </p>
           )}
           <button type="submit" disabled={ocupado || !codigo.trim()}>
-            Identificar etiqueta
+            Registrar lectura
           </button>
           {error && (
             <button className="secundario" type="button" onClick={() => elegir('manual')}>
@@ -232,11 +384,12 @@ export function Captura({ remision, vista, registrar, ocupado }) {
                 onChange={(e) => {
                   cambiarProducto(e.target.value);
                   cambiarPrecio('');
-                  cambiarAgregado('');
+                  cambiarMensajeLectura('');
                 }}
               />
               <Campo
                 titulo="Código leído (opcional)"
+                readOnly={Boolean(pendienteId)}
                 inputMode="numeric"
                 value={codigo}
                 maxLength={80}

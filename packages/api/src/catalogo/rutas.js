@@ -92,28 +92,39 @@ function cambioCatalogo(catalogo, tipo, datos, uuid) {
   };
 }
 
-function cambioProducto(catalogo, datos, perfil, uuid) {
-  const anterior = uuid ? buscarPorUuid(catalogo.productos, uuid) : null;
-  const campos = anterior ? camposEdicion(anterior, datos) : { activo: true, version: 1 };
-  const plu = anterior?.plu ?? datos.plu;
+function validarPlu(catalogo, plu, perfil, anterior) {
   const { longitudPlu } = perfil;
   const pluGenerico = '0'.repeat(longitudPlu);
-  if (anterior && datos.plu !== undefined && datos.plu !== plu)
-    throw new ErrorApi(422, 'PLU_INMUTABLE', 'El PLU asignado al producto se conserva.');
   if (
-    !anterior &&
-    (typeof plu !== 'string' ||
-      plu.length !== longitudPlu ||
-      !/^\d+$/.test(plu) ||
-      plu === pluGenerico)
+    typeof plu !== 'string' ||
+    plu.length !== longitudPlu ||
+    !/^\d+$/.test(plu) ||
+    plu === pluGenerico
   )
     throw new ErrorApi(
       422,
       'PLU_INVALIDO',
       `Escribe un PLU de ${longitudPlu} dígitos que no sea ${pluGenerico}.`,
     );
-  if (!anterior && catalogo.productos.some((producto) => producto.plu === plu))
-    throw new ErrorApi(409, 'PLU_DUPLICADO', 'Ese PLU ya está asignado a un producto.');
+  if (
+    catalogo.productos.some(
+      (p) => p !== anterior && (p.plu === plu || p.plu_retirados?.split(',').includes(plu)),
+    )
+  )
+    throw new ErrorApi(
+      409,
+      'PLU_DUPLICADO',
+      'Ese PLU ya fue asignado. Elige otro para distinguir las etiquetas impresas.',
+    );
+}
+
+function cambioProducto(catalogo, datos, perfil, uuid) {
+  const anterior = uuid ? buscarPorUuid(catalogo.productos, uuid) : null;
+  const campos = anterior ? camposEdicion(anterior, datos) : { activo: true, version: 1 };
+  const plu = anterior?.plu ?? datos.plu;
+  if (anterior && datos.plu !== undefined && datos.plu !== plu)
+    throw new ErrorApi(422, 'PLU_BASCULA', 'Cambia el PLU desde PLU y báscula.');
+  if (!anterior) validarPlu(catalogo, plu, perfil);
   const linea = catalogo.lineas.find((item) => item.uuid === datos.linea_uuid);
   const especie = catalogo.especies.find((item) => item.uuid === datos.especie_uuid);
   if (!linea || !especie || (campos.activo && (!linea.activo || !especie.activo)))
@@ -126,6 +137,7 @@ function cambioProducto(catalogo, datos, perfil, uuid) {
     tipo: 'productos',
     anterior,
     fila: {
+      ...anterior,
       uuid: anterior?.uuid ?? randomUUID(),
       plu,
       nombre: texto(datos.nombre, 120, 'El nombre'),
@@ -279,6 +291,42 @@ export function crearRutasCatalogo({ auth, catalogo, perfil = perfilOperativoIni
       cambioProducto(estado, req.body ?? {}, perfil, req.params.uuid),
     );
     res.json({ ...producto, unidad: 'kg' });
+  });
+  router.patch('/productos/:uuid/bascula', escribir, async (req, res) => {
+    res.json(
+      await catalogo.guardar(req.usuario, (estado) => {
+        const anterior = buscarPorUuid(estado.productos, req.params.uuid);
+        const { version, plu, precioUuid } = req.body ?? {};
+        if (version !== anterior.version)
+          throw new ErrorApi(
+            409,
+            'VERSION_DESACTUALIZADA',
+            'El producto cambió. Sincroniza el catálogo.',
+          );
+        const fila = { ...anterior, version: version + 1 };
+        if (plu !== undefined && precioUuid === undefined) {
+          validarPlu(estado, plu, perfil, anterior);
+          if (plu === anterior.plu)
+            throw new ErrorApi(422, 'PLU_SIN_CAMBIO', 'Escribe un PLU distinto.');
+          const retirados = new Set(anterior.plu_retirados?.split(',') ?? []);
+          retirados.delete(plu);
+          retirados.add(anterior.plu);
+          fila.plu_retirados = [...retirados].join(',');
+          fila.plu = plu;
+          fila.precio_bascula_uuid = null;
+          return { tipo: 'productos', anterior, fila, accion: 'CAMBIAR_PLU_BASCULA' };
+        }
+        const vigente = precioAplicable(estado, anterior.uuid, fechaMexico.format());
+        if (plu !== undefined || !anterior.activo || !vigente || precioUuid !== vigente.uuid)
+          throw new ErrorApi(
+            409,
+            'PRECIO_BASCULA_INVALIDO',
+            'Sincroniza y verifica el PLU y el precio vigente en la báscula.',
+          );
+        fila.precio_bascula_uuid = vigente.uuid;
+        return { tipo: 'productos', anterior, fila, accion: 'CONFIRMAR_PRECIO_BASCULA' };
+      }),
+    );
   });
   router.get('/productos/:uuid/precios', auth.permitir(operan), async (req, res) => {
     const estado = await catalogo.leer();
