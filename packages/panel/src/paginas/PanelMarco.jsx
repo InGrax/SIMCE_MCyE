@@ -6,6 +6,7 @@ import {
   ChevronRight,
   History,
   Inbox,
+  LayoutDashboard,
   LogOut,
   Menu,
   Package,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 const vistas = {
+  inicio: ['Inicio', 'Resumen del departamento', LayoutDashboard],
   solicitudes: [
     'Solicitudes',
     'Atiende las consultas de talleres y las solicitudes de servicio social.',
@@ -75,7 +77,7 @@ export function PanelMarco({
   const gestiona = !modoLocal && ['responsable', 'admin'].includes(usuario.rol);
   const grupos = gestiona
     ? {
-        Gestión: ['solicitudes', 'participantes', 'talleres', 'contenido', 'operacion'],
+        Gestión: ['inicio', 'solicitudes', 'participantes', 'talleres', 'contenido', 'operacion'],
         Administración: usuario.rol === 'admin' ? ['bitacora', 'usuarios'] : ['bitacora'],
       }
     : {

@@ -24,12 +24,14 @@ import {
 const titulos = { consultas: 'Consultas de talleres', intereses: 'Servicio social' };
 const consultarSolicitudes = () => consultarApi('/cms/solicitudes');
 
-export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tallerInicial = '' }) {
+export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, inicial = {} }) {
   const { datos, cargando, error, actualizar, cargar } = useConsultaPanel(consultarSolicitudes);
-  const [categoria, cambiarCategoria] = useState(participantes ? 'inscripciones' : 'consultas');
+  const [categoria, cambiarCategoria] = useState(
+    participantes ? 'inscripciones' : (inicial.categoria ?? 'consultas'),
+  );
   const [busqueda, cambiarBusqueda] = useState('');
-  const [actividad, cambiarActividad] = useState(participantes ? tallerInicial : '');
-  const [estado, cambiarEstado] = useState('');
+  const [actividad, cambiarActividad] = useState(inicial.taller ?? '');
+  const [estado, cambiarEstado] = useState(inicial.estado ?? '');
   const [seleccion, seleccionar] = useState(null);
   const [detalleMovil, mostrarDetalle] = useState(false);
   const encabezado = useRef(null);

@@ -17,6 +17,7 @@ import {
   nuevaFichaContenido,
 } from './estadoContenido.js';
 import { SolicitudesPanel } from './SolicitudesPanel.jsx';
+import { InicioPanel } from './InicioPanel.jsx';
 import { MarcaPanel, PanelMarco } from './PanelMarco.jsx';
 import { OperacionesPanel } from './operacion/OperacionesPanel.jsx';
 import { operacionLocal } from '../local/operacion.js';
@@ -340,7 +341,7 @@ export function GestorContenido() {
   } = useVistaPrevia();
   const [vista, cambiarVista] = useState(null);
   const [espacio, cambiarEspacio] = useState('ficha');
-  const [tallerParticipantes, cambiarTallerParticipantes] = useState('');
+  const [opcionesVista, cambiarOpcionesVista] = useState({});
   const bloqueo = useRef(false);
   const editado = useRef(false);
   const tituloEditor = useRef(null);
@@ -396,6 +397,7 @@ export function GestorContenido() {
       cambiarOrden(0);
       cerrarPrevia();
       cambiarVista(null);
+      cambiarOpcionesVista({});
       cambiarEspacio('ficha');
       cerrarConfirmacion();
     }
@@ -648,7 +650,7 @@ export function GestorContenido() {
     sesion?.local || sesion?.usuario?.rol === 'operador'
       ? 'operacion'
       : publica
-        ? (vista ?? 'solicitudes')
+        ? (vista ?? 'inicio')
         : vista === 'talleres'
           ? 'talleres'
           : 'contenido';
@@ -677,7 +679,7 @@ export function GestorContenido() {
     sesion?.local,
     vistaActual,
   ]);
-  function navegar(destino, taller = '') {
+  function navegar(destino, opciones = {}) {
     if (destino === vistaActual) return;
     if (destino === 'talleres' && tipo !== 'taller') {
       if (!seleccionar(null, 'taller')) return;
@@ -687,7 +689,7 @@ export function GestorContenido() {
       if (!window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?')) return;
       editado.current = false;
     }
-    if (destino === 'participantes') cambiarTallerParticipantes(taller);
+    cambiarOpcionesVista(opciones);
     cerrarPrevia();
     cambiarVista(destino);
     cambiarError('');
@@ -802,9 +804,12 @@ export function GestorContenido() {
       cerrarSesion={cerrarSesion}
     >
       {estado}
-      {vistaActual === 'operacion' ? (
+      {vistaActual === 'inicio' ? (
+        <InicioPanel navegar={navegar} />
+      ) : vistaActual === 'operacion' ? (
         <OperacionesPanel
           key={sesion.usuario.id}
+          inicial={opcionesVista}
           usuario={sesion.usuario}
           modoLocal={sesion.local}
           administra={publica}
@@ -816,7 +821,7 @@ export function GestorContenido() {
           ejecutar={ejecutar}
           ocupado={ocupado}
           participantes={vistaActual === 'participantes'}
-          tallerInicial={tallerParticipantes}
+          inicial={opcionesVista}
         />
       ) : vistaActual === 'usuarios' ? (
         <UsuariosPanel ejecutar={ejecutar} ocupado={ocupado} avisar={cambiarMensaje} />
@@ -932,7 +937,7 @@ export function GestorContenido() {
                   editado.current = false;
                   seleccionar(actual.entradas.find((e) => e.id === id) ?? null);
                 }}
-                alParticipantes={(id) => navegar('participantes', id)}
+                alParticipantes={(taller) => navegar('participantes', { taller })}
                 avisar={cambiarMensaje}
                 publicacionPendiente={publicacionPendiente}
               />

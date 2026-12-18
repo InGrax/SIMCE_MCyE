@@ -222,6 +222,7 @@ function Detalle({ remision, vista, registrar, ocupado, administra, usuario, des
 }
 
 export function Remisiones({
+  crear = false,
   vista,
   registra: registrar,
   ocupado,
@@ -230,8 +231,8 @@ export function Remisiones({
   descargar,
 }) {
   const [seleccion, seleccionar] = useState(null);
-  const [nueva, cambiarNueva] = useState(false);
-  const [detalleMovil, mostrarDetalle] = useState(false);
+  const [nueva, cambiarNueva] = useState(crear);
+  const [detalleMovil, mostrarDetalle] = useState(crear);
   const [busqueda, cambiarBusqueda] = useState('');
   const [filtros, cambiarFiltros] = useState({
     desde: '',

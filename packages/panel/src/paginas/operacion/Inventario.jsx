@@ -184,13 +184,13 @@ function FormularioMovimiento({ vista, administra, registrar, ocupado, alGuardar
   );
 }
 
-export function Inventario({ vista, administra, registrar, ocupado }) {
+export function Inventario({ vista, administra, registrar, ocupado, crear = false }) {
   const [productoId, cambiarProducto] = useState('');
   const [busqueda, cambiarBusqueda] = useState('');
   const [fecha, cambiarFecha] = useState(hoyOperativo);
   const [loteId, cambiarLote] = useState(null);
-  const [formulario, cambiarFormulario] = useState(null);
-  const [detalleMovil, mostrarDetalle] = useState(false);
+  const [formulario, cambiarFormulario] = useState(crear ? 'lote' : null);
+  const [detalleMovil, mostrarDetalle] = useState(crear);
   const { productos } = vista.catalogo;
   const termino = busqueda.trim().toLocaleLowerCase('es-MX');
   const filtrados = productos.filter(

@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test } from './panel.local.js';
 
 const secciones = [
+  'Inicio',
   'Solicitudes',
   'Participantes',
   'Talleres',
@@ -55,11 +56,72 @@ async function conPeticionPendiente(page, ruta, control, comprobar) {
   }
 }
 
+test('Inicio muestra el resumen, permite explorar los meses y abre las acciones correctas', async ({
+  page,
+  panel,
+}) => {
+  await panel();
+  const inicio = page.getByRole('heading', { name: 'Inicio', level: 1 });
+  await expect(inicio).toBeVisible();
+  const indicadores = page.getByRole('group', { name: 'Indicadores del departamento' });
+  await expect(indicadores.getByRole('button', { name: /^Por atender/ })).toContainText('5');
+  await expect(indicadores).toContainText('2 talleres publicados');
+  await expect(indicadores).toContainText('1 producto activo');
+  const atencion = page.getByRole('region', { name: 'Estado de solicitudes' });
+  await expect(atencion).toContainText('7En total');
+  const grafica = page.getByRole('group', { name: 'Solicitudes recibidas por mes' });
+  await expect(grafica.getByRole('button')).toHaveCount(6);
+  await comprobarVista(page, 'inicio');
+  await page.screenshot({ path: test.info().outputPath('inicio-completo.png'), fullPage: true });
+  await verificarAccesibilidad(page);
+  await grafica.getByRole('button').first().click();
+  await expect(grafica.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+  await boton(page.getByRole('group', { name: 'Datos de la gráfica' }), 'Operación').click();
+  await expect(page.getByRole('group', { name: 'Kilogramos por mes' })).toBeVisible();
+  const ruta = '**/api/v1/cms/resumen';
+  const actualizar = boton(page, 'Actualizar');
+  await conPeticionPendiente(page, ruta, actualizar, async () => {
+    await expect(indicadores).toBeVisible();
+    await expect(boton(page, 'Nueva remisión')).toBeEnabled();
+    await expect(page.locator('nav button:disabled')).toHaveCount(0);
+  });
+  await expect(actualizar).toBeEnabled();
+  await page.route(ruta, (peticion) => peticion.abort(), { times: 1 });
+  await actualizar.click();
+  await expect(page.getByRole('alert')).toContainText('Se conserva el último resumen');
+  await expect(indicadores).toBeVisible();
+  await actualizar.click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  for (const [nombre, persona] of [
+    ['Servicio social', /Valeria Gómez/],
+    ['Consultas de talleres', /Ana López/],
+  ]) {
+    await atencion.getByRole('button', { name: new RegExp('^' + nombre) }).click();
+    await expect(page.getByRole('combobox', { name: 'Estado', exact: true })).toHaveValue(
+      'pendiente',
+    );
+    await expect(page.getByRole('button', { name: persona })).toBeVisible();
+    await boton(await abrirMenu(page), 'Inicio').click();
+  }
+  for (const [nombre, titulo] of [
+    ['Nueva remisión', 'Nueva remisión'],
+    ['Registrar lote', 'Registrar lote de producción'],
+    ['Catálogo', 'Editar producto'],
+    ['PLU y báscula', 'Cambiar PLU'],
+    ['Ver reportes', 'Reportes operativos'],
+  ]) {
+    await boton(page.getByRole('main'), nombre).click();
+    await expect(page.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
+    await boton(await abrirMenu(page), 'Inicio').click();
+  }
+});
+
 test('Las consultas no bloquean el menú ni muestran listas vacías mientras llegan los datos', async ({
   page,
   panel,
 }) => {
   await panel();
+  await boton(await abrirMenu(page), 'Solicitudes').click();
   await expect(page.getByRole('button', { name: /Ana López/ })).toBeVisible();
   const menu = page.locator('nav[aria-label="Navegación del panel"]');
   const contenido = page.getByRole('main');
@@ -150,6 +212,7 @@ test('Una respuesta atrasada no sustituye los resultados del último filtro', as
 
 test('Bandeja, búsqueda, filtros y decisión con nota', async ({ page, panel }) => {
   await panel();
+  await boton(await abrirMenu(page), 'Solicitudes').click();
   const fila = page.getByRole('button', { name: /Ana López/ });
   await expect(fila).toBeInViewport({ ratio: 1 });
   await comprobarVista(page, 'solicitudes');
@@ -219,6 +282,7 @@ test('Navegación de administración, teclado y cierre de sesión', async ({ pag
     await expect(boton(page, 'Abrir menú')).toBeFocused();
   }
   const contenido = [
+    page.getByRole('button', { name: /Ana López/ }),
     page.getByText('Todavía no hay inscripciones'),
     page.getByLabel('Nombre del taller', { exact: true }),
     page.getByRole('button', { name: /Área de Rastro/ }),

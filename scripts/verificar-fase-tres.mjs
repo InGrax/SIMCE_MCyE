@@ -173,10 +173,17 @@ try {
   await pagina.getByLabel('Correo', { exact: true }).fill(usuario.correo);
   await pagina.getByLabel('Contraseña', { exact: true }).fill(clave);
   await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await pagina.getByRole('heading', { name: 'Solicitudes', exact: true }).waitFor();
+  await pagina.getByRole('heading', { name: 'Inicio', exact: true }).waitFor();
   await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   const navegacion = pagina.getByRole('navigation', { name: 'Navegación del panel' });
-  for (const nombre of ['Participantes', 'Talleres', 'Contenido', 'Bitácora'])
+  for (const nombre of [
+    'Inicio',
+    'Solicitudes',
+    'Participantes',
+    'Talleres',
+    'Contenido',
+    'Bitácora',
+  ])
     await navegacion.getByRole('button', { name: nombre, exact: true }).waitFor();
   await navegacion.getByRole('button', { name: 'Operación', exact: true }).click();
   const herramienta = pagina.getByRole('combobox', { name: 'Herramienta' });

@@ -30,13 +30,15 @@ const fechaHora = new Intl.DateTimeFormat('es-MX', {
 });
 
 export function OperacionesPanel({
+  inicial = {},
   usuario,
   modoLocal,
   administra,
   ocupado: ocupadoGestor,
   ejecutar,
 }) {
-  const [seccion, cambiarSeccion] = useState('remisiones');
+  const [seccion, cambiarSeccion] = useState(inicial.seccion ?? 'remisiones');
+  const [crear, cambiarCrear] = useState(inicial.crear ?? false);
   const [modelo, cambiarModelo] = useState(null);
   const [ocupado, cambiarOcupado] = useState(false);
   const [sincronizando, cambiarSincronizando] = useState(false);
@@ -49,6 +51,7 @@ export function OperacionesPanel({
   const syncActiva = useRef(null);
 
   function abrirSeccion(id) {
+    cambiarCrear(false);
     cambiarSeccion(id);
     cambiarError('');
     cambiarMensaje('');
@@ -355,9 +358,9 @@ export function OperacionesPanel({
           <ComprobarEtiqueta {...{ vista, ocupado }} />
         </>
       ) : seccion === 'inventario' ? (
-        <Inventario {...{ vista, ocupado, administra }} registrar={registra} />
+        <Inventario {...{ vista, ocupado, administra, crear }} registrar={registra} />
       ) : (
-        <Remisiones {...{ vista, registra, ocupado, administra, usuario, descargar }} />
+        <Remisiones {...{ vista, registra, ocupado, administra, usuario, descargar, crear }} />
       )}
     </section>
   );

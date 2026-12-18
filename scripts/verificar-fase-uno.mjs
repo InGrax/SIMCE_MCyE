@@ -212,7 +212,7 @@ try {
   await pagina.getByLabel('Contraseña inicial', { exact: true }).fill(clave);
   await pagina.getByLabel('Nueva contraseña', { exact: true }).fill(nuevaClave);
   await pagina.getByRole('button', { name: 'Actualizar contraseña' }).click();
-  await pagina.getByRole('heading', { name: 'Solicitudes', exact: true }).waitFor();
+  await pagina.getByRole('heading', { name: 'Inicio', exact: true }).waitFor();
   await pagina.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await entrar(nuevaClave);
   await pagina
