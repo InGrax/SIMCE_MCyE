@@ -71,6 +71,17 @@ function incorporarInscripcion(estado, entrada, inscripcion, usuario) {
   entrada.borrador.inscripcion = prepararInscripcionBorrador(estado, entrada, inscripcion);
 }
 
+function protegerInscripcion(entrada, datos, usuario) {
+  if (entrada.tipo !== 'taller' || responsables.includes(usuario.rol)) return;
+  const actual = entrada.borrador;
+  if (actual.inscripcion === undefined) delete datos.inscripcion;
+  else datos.inscripcion = structuredClone(actual.inscripcion);
+  const registro = actual.inscripcion === undefined ? entrada.inscripcion : actual.inscripcion;
+  if (registro) {
+    for (const campo of ['sede', 'temario']) datos[campo] = actual[campo] ?? registro[campo];
+  }
+}
+
 function archivarBorrador(entrada) {
   const { version, borrador: datos, orden } = entrada;
   const anterior = { version, datos, archivadaEn: new Date().toISOString() };
@@ -341,6 +352,7 @@ export function crearRutasCms({
       archivarBorrador(entrada);
       conservarOrdenPublicado(entrada);
       const inscripcionAnterior = entrada.borrador.inscripcion;
+      protegerInscripcion(entrada, datos, req.usuario);
       entrada.borrador = datos;
       if (inscripcionAnterior !== undefined) entrada.borrador.inscripcion = inscripcionAnterior;
       incorporarInscripcion(estado, entrada, req.body.inscripcion, req.usuario);
@@ -360,7 +372,9 @@ export function crearRutasCms({
       if (!anterior) throw new ErrorApi(404, 'NO_ENCONTRADO', 'La versión ya no está disponible.');
       archivarBorrador(entrada);
       conservarOrdenPublicado(entrada);
-      entrada.borrador = structuredClone(anterior.datos);
+      const restaurado = structuredClone(anterior.datos);
+      protegerInscripcion(entrada, restaurado, req.usuario);
+      entrada.borrador = restaurado;
       if (entrada.tipo !== 'taller' && anterior.orden !== undefined) entrada.orden = anterior.orden;
       if (
         entrada.tipo === 'taller' &&

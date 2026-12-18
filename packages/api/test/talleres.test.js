@@ -132,6 +132,38 @@ describe('talleres e inscripciones', () => {
       .set('Origin', origen)
       .send(acceso);
 
+  it('restaurar como editor conserva la propuesta operativa vigente del responsable', async () => {
+    const t = tallerPrueba();
+    const { sede, temario, apertura, cierre } = t.inscripcion;
+    const ruta = `/cms/entradas/${id}`;
+    for (const version of [1, 2]) {
+      const r = await api('responsable', 'put', ruta, {
+        version,
+        datos: { ...t.borrador, nombre: 'Versión ' + version, sede: sede + version, temario },
+        inscripcion: { apertura, cierre, cupo: version + 1 },
+      });
+      expect(r.status).toBe(200);
+    }
+    const restaurada = await api('editor', 'post', ruta + '/restaurar/2', { version: 3 });
+    expect(restaurada.status).toBe(200);
+    expect(restaurada.body.borrador).toMatchObject({
+      nombre: 'Versión 1',
+      sede: sede + 2,
+      inscripcion: { cupo: 3 },
+    });
+    const edicion = await api('editor', 'put', ruta, {
+      version: 4,
+      datos: { ...t.borrador, sede: 'Otro sitio', temario: 'Otro contenido' },
+    });
+    expect(edicion.body.borrador).toMatchObject({
+      sede: sede + 2,
+      temario,
+      inscripcion: { cupo: 3 },
+    });
+    expect(edicion.body.inscripcion.cupo).toBe(1);
+    const superior = await api('responsable', 'post', ruta + '/restaurar/2', { version: 5 });
+    expect(superior.body.borrador.inscripcion.cupo).toBe(2);
+  });
   it('mantiene las inscripciones publicadas hasta publicar la ficha y su nuevo cupo', async () => {
     const anterior = tallerPrueba();
     const { sede, temario, apertura, cierre } = anterior.inscripcion;
