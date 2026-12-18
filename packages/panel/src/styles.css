@@ -13,6 +13,7 @@
   font-display: swap;
 }
 :root {
+  scrollbar-gutter: stable;
   --p-bg: #f8f7f6;
   --p-surface: #f3efee;
   --p-ink: #241f21;

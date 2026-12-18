@@ -169,7 +169,7 @@
   gap: 0 8px;
   justify-content: space-between;
 }
-.cms .cms-filtro-rapido {
+.cms button.cms-filtro-rapido {
   color: var(--p-accent);
   background: none;
   border: 0;
@@ -193,7 +193,7 @@
 .cms-listado li + li {
   margin-top: 4px;
 }
-.cms :is(.cms-bandeja-fila, .cms-entrada) {
+.cms button:is(.cms-bandeja-fila, .cms-entrada) {
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);

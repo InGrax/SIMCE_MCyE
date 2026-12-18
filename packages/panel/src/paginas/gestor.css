@@ -204,6 +204,18 @@
 .cms-actualizado {
   color: #236548;
 }
+/* En las consultas rápidas se reserva el espacio sin destellar un mensaje de carga. */
+.cms-cargando {
+  animation: espera-panel 180ms step-end;
+}
+@keyframes espera-panel {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .cms-acceso {
   min-height: 100svh;
   display: grid;
@@ -381,7 +393,7 @@
   margin-left: auto;
 }
 .cms .cms-menu button:disabled {
-  opacity: 0.8;
+  cursor: progress;
 }
 .cms-menu-pie {
   margin-top: auto;

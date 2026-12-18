@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { consultarApi } from '../servicios/sesion.js';
+import { useConsultaPanel } from './useConsultaPanel.js';
 import {
   DetalleParticipante,
   DetalleSolicitud,
@@ -21,10 +22,10 @@ import {
 } from './DetalleAtencion.jsx';
 
 const titulos = { consultas: 'Consultas de talleres', intereses: 'Servicio social' };
+const consultarSolicitudes = () => consultarApi('/cms/solicitudes');
 
 export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tallerInicial = '' }) {
-  const [datos, cambiarDatos] = useState(null);
-  const [error, cambiarError] = useState('');
+  const { datos, cargando, error, actualizar, cargar } = useConsultaPanel(consultarSolicitudes);
   const [categoria, cambiarCategoria] = useState(participantes ? 'inscripciones' : 'consultas');
   const [busqueda, cambiarBusqueda] = useState('');
   const [actividad, cambiarActividad] = useState(participantes ? tallerInicial : '');
@@ -34,25 +35,9 @@ export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tal
   const encabezado = useRef(null);
   const listado = useRef(null);
   const filaActual = useRef(null);
-  const termino = useDeferredValue(busqueda.trim().toLowerCase());
+  const busquedaDiferida = useDeferredValue(busqueda.trim().toLowerCase());
+  const termino = busqueda ? busquedaDiferida : '';
   const social = categoria === 'intereses';
-  async function cargar() {
-    cambiarDatos(await consultarApi('/cms/solicitudes'));
-    cambiarError('');
-  }
-  useEffect(() => {
-    let activo = true;
-    consultarApi('/cms/solicitudes')
-      .then((resultado) => {
-        if (activo) cambiarDatos(resultado);
-      })
-      .catch((e) => {
-        if (activo) cambiarError(e.message);
-      });
-    return () => {
-      activo = false;
-    };
-  }, []);
   useEffect(() => {
     if (detalleMovil && matchMedia('(max-width: 760px)').matches) encabezado.current?.focus();
   }, [detalleMovil, seleccion]);
@@ -88,9 +73,8 @@ export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tal
     cambiarBusqueda('');
     cambiarActividad('');
     cambiarEstado('');
-    seleccionar(null);
-    mostrarDetalle(false);
-    ejecutar(cargar);
+    reiniciarSeleccion();
+    actualizar();
   }
   const detalleVisible = detalleMovil && Boolean(registro);
   const hayFiltros = Boolean(busqueda || estado || actividad);
@@ -199,6 +183,7 @@ export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tal
     <section
       className="cms-bandeja"
       id="solicitudes-panel"
+      aria-busy={cargando}
       aria-label={participantes ? 'Gestión de participantes' : 'Bandeja de solicitudes'}
     >
       <div className="cms-bandeja-barra">
@@ -227,7 +212,7 @@ export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tal
           aria-label="Actualizar"
           title="Actualizar"
           disabled={ocupado}
-          onClick={() => ejecutar(cargar)}
+          onClick={() => actualizar()}
         >
           <RefreshCw size={17} aria-hidden="true" /> <span>Actualizar</span>
         </button>
@@ -237,8 +222,8 @@ export function SolicitudesPanel({ ejecutar, ocupado, participantes = false, tal
           {error}
         </p>
       )}
-      {!datos && !error && (
-        <p className="cms-bandeja-espera" role="status">
+      {!datos && cargando && (
+        <p className="cms-bandeja-espera cms-cargando" role="status">
           Cargando {participantes ? 'inscripciones' : 'solicitudes'}…
         </p>
       )}

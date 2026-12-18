@@ -814,7 +814,7 @@ export function GestorContenido() {
       ) : vistaActual === 'usuarios' ? (
         <UsuariosPanel ejecutar={ejecutar} ocupado={ocupado} avisar={cambiarMensaje} />
       ) : vistaActual === 'bitacora' ? (
-        <AuditoriaPanel ejecutar={ejecutar} ocupado={ocupado} />
+        <AuditoriaPanel ocupado={ocupado} />
       ) : (
         <div className="cms-columnas cms-columnas-con-barra">
           <div

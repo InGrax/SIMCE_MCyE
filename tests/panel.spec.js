@@ -36,6 +36,118 @@ async function verificarAccesibilidad(page) {
   expect(errores.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
 }
 
+async function conPeticionPendiente(page, ruta, control, comprobar) {
+  const pausa = Promise.withResolvers();
+  await page.route(
+    ruta,
+    async (peticion) => {
+      await pausa.promise;
+      await peticion.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    const [peticion] = await Promise.all([page.waitForRequest(ruta), control.click()]);
+    await comprobar();
+    return peticion;
+  } finally {
+    pausa.resolve();
+  }
+}
+
+test('Las consultas no bloquean el menú ni muestran listas vacías mientras llegan los datos', async ({
+  page,
+  panel,
+}) => {
+  await panel();
+  await expect(page.getByRole('button', { name: /Ana López/ })).toBeVisible();
+  const menu = page.locator('nav[aria-label="Navegación del panel"]');
+  const contenido = page.getByRole('main');
+  const ancho = (await contenido.boundingBox()).width;
+  const cargando = contenido.locator('[aria-busy="true"]');
+  async function duranteConsulta(ruta, control, comprobar) {
+    await conPeticionPendiente(page, ruta, control, async () => {
+      await expect(cargando).toHaveCount(1);
+      await expect(menu.locator('button:disabled')).toHaveCount(0);
+      expect((await contenido.boundingBox()).width).toBe(ancho);
+      await comprobar();
+    });
+    await expect(cargando).toHaveCount(0);
+    expect((await contenido.boundingBox()).width).toBe(ancho);
+  }
+
+  for (const [nombre, persona] of [
+    [/^Servicio social/, /Valeria Gómez/],
+    [/^Consultas de talleres/, /Ana López/],
+  ]) {
+    await duranteConsulta(
+      '**/api/v1/cms/solicitudes',
+      page.getByRole('button', { name: nombre }),
+      async () => {
+        await expect(page.getByRole('button', { name: persona })).toBeEnabled();
+        await expect(page.getByRole('searchbox')).toBeEnabled();
+      },
+    );
+  }
+  await duranteConsulta(
+    '**/api/v1/cms/auditoria?*',
+    boton(await abrirMenu(page), 'Bitácora'),
+    async () => {
+      await expect(page.getByText('No hay movimientos para estos filtros.')).toHaveCount(0);
+      await expect(boton(page, 'Filtrar bitácora')).toBeEnabled();
+    },
+  );
+  await expect(page.getByRole('status')).toContainText(/Página 1 · [1-9]/);
+  await duranteConsulta(
+    '**/api/v1/usuarios',
+    boton(await abrirMenu(page), 'Usuarios'),
+    async () => {
+      await expect(page.getByText('0 cuentas')).toHaveCount(0);
+      await expect(boton(page, 'Nueva cuenta')).toBeEnabled();
+    },
+  );
+  await expect(page.getByText('4 cuentas')).toBeVisible();
+  await page.getByRole('button', { name: /editor@example.test · Editor/ }).click();
+  await duranteConsulta(
+    '**/api/v1/usuarios/*/sesiones',
+    boton(page, 'Consultar sesiones'),
+    async () => {
+      await expect(boton(page, 'Actualizar cuentas')).toBeEnabled();
+    },
+  );
+  await expect(page.getByText('Sesiones activas: 0')).toBeVisible();
+});
+
+test('Una respuesta atrasada no sustituye los resultados del último filtro', async ({
+  page,
+  panel,
+}) => {
+  await panel();
+  const ruta = '**/api/v1/cms/auditoria?*';
+  const menu = await abrirMenu(page);
+  const vacio = page.getByText('No hay movimientos para estos filtros.');
+  const inicial = await conPeticionPendiente(page, ruta, boton(menu, 'Bitácora'), async () => {
+    await page.getByLabel('Entidad', { exact: true }).fill('sin-coincidencias');
+    await boton(page, 'Filtrar bitácora').click();
+    await expect(vacio).toBeVisible();
+  });
+  await (await inicial.response()).finished();
+  await page.evaluate(
+    () => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))),
+  );
+  await expect(vacio).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Página 1 · 0 eventos');
+
+  await page.route(ruta, (peticion) => peticion.abort(), { times: 1 });
+  await boton(page, 'Actualizar bitácora').click();
+  await expect(page.getByRole('alert')).toContainText('No pudimos conectar');
+  await expect(vacio).toBeVisible();
+  await boton(page, 'Actualizar bitácora').click();
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(vacio).toBeVisible();
+});
+
 test('Bandeja, búsqueda, filtros y decisión con nota', async ({ page, panel }) => {
   await panel();
   const fila = page.getByRole('button', { name: /Ana López/ });
@@ -69,7 +181,15 @@ test('Bandeja, búsqueda, filtros y decisión con nota', async ({ page, panel })
   await comprobarVista(page, 'detalle');
   await detalle.getByText('Añadir una nota (opcional)').click();
   await detalle.getByLabel('Nota para el solicitante').fill('Puedes traer una libreta.');
-  await boton(detalle, 'Aceptar').click();
+  await conPeticionPendiente(
+    page,
+    '**/api/v1/consultas-talleres/*/respuestas',
+    boton(detalle, 'Aceptar'),
+    async () => {
+      await expect(boton(detalle, 'Aceptar')).toBeDisabled();
+      await expect(boton(detalle, 'Rechazar')).toBeDisabled();
+    },
+  );
   await expect(detalle.getByRole('status')).toContainText('aceptada');
   await expect(detalle.getByText(/Puedes traer una libreta/)).toBeVisible();
   await expect(boton(detalle, 'Aceptar')).toBeDisabled();

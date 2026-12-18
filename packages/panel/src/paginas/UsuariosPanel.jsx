@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { consultarApi } from '../servicios/sesion.js';
+import { useConsultaPanel } from './useConsultaPanel.js';
 
 const roles = {
   editor: 'Editor',
@@ -9,21 +10,23 @@ const roles = {
   admin: 'Administrador',
 };
 const nuevo = () => ({ correo: '', rol: 'operador', clave: '', activo: true });
+const consultarUsuarios = () => consultarApi('/usuarios');
+const consultarSesiones = (id) => consultarApi(`/usuarios/${id}/sesiones`);
 export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
-  const [usuarios, establecerUsuarios] = useState([]);
+  const {
+    datos: usuarios,
+    error,
+    cargando,
+    actualizar,
+    cargar,
+  } = useConsultaPanel(consultarUsuarios);
   const [datos, establecerDatos] = useState(nuevo);
-  const [sesiones, establecerSesiones] = useState(null);
+  const sesiones = useConsultaPanel(consultarSesiones, { alMontar: false });
   const [motivo, establecerMotivo] = useState('');
   const tituloEditor = useRef(null);
-  async function cargar() {
-    establecerUsuarios(await consultarApi('/usuarios'));
-  }
-  useEffect(() => {
-    ejecutar(cargar);
-  }, []);
   function seleccionar(usuario) {
     establecerDatos(usuario ? { ...usuario, clave: '' } : nuevo());
-    establecerSesiones(null);
+    sesiones.reiniciar();
     establecerMotivo('');
   }
   function abrirCuenta(usuario) {
@@ -52,14 +55,14 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
     });
   }
   return (
-    <section className="cms-usuarios" aria-label="Administración de usuarios">
+    <section className="cms-usuarios" aria-label="Administración de usuarios" aria-busy={cargando}>
       <div className="cms-filtros-superiores cms-filtros-editor">
         <h2>Cuentas del módulo</h2>
         <button
           type="button"
           className="secundario"
           disabled={ocupado}
-          onClick={() => ejecutar(cargar)}
+          onClick={() => actualizar()}
         >
           <RefreshCw size={16} aria-hidden="true" /> Actualizar cuentas
         </button>
@@ -69,11 +72,23 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
       </div>
       <div className="cms-columnas">
         <aside className="cms-listado">
-          <p className="cms-resultado-cantidad">
-            {usuarios.length} {usuarios.length === 1 ? 'cuenta' : 'cuentas'}
-          </p>
+          {error && (
+            <p role="alert" className="cms-error">
+              {error}
+            </p>
+          )}
+          {!usuarios && cargando && (
+            <p className="cms-resultado-cantidad cms-cargando" role="status">
+              Cargando cuentas…
+            </p>
+          )}
+          {usuarios && (
+            <p className="cms-resultado-cantidad">
+              {usuarios.length} {usuarios.length === 1 ? 'cuenta' : 'cuentas'}
+            </p>
+          )}
           <ul>
-            {usuarios.map((u) => (
+            {usuarios?.map((u) => (
               <li key={u.id}>
                 <button
                   type="button"
@@ -161,21 +176,22 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
             </fieldset>
           </form>
           {datos.id && (
-            <section aria-label="Sesiones de la cuenta">
+            <section aria-label="Sesiones de la cuenta" aria-busy={sesiones.cargando}>
               <h3>Sesiones</h3>
               <button
                 type="button"
                 className="secundario"
                 disabled={ocupado}
-                onClick={() =>
-                  ejecutar(async () =>
-                    establecerSesiones(await consultarApi(`/usuarios/${datos.id}/sesiones`)),
-                  )
-                }
+                onClick={() => sesiones.actualizar(datos.id)}
               >
                 Consultar sesiones
               </button>
-              {sesiones !== null && <p role="status">Sesiones activas: {sesiones.length}</p>}
+              {sesiones.error && (
+                <p className="cms-error" role="alert">
+                  {sesiones.error}
+                </p>
+              )}
+              {sesiones.datos && <p role="status">Sesiones activas: {sesiones.datos.length}</p>}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -185,7 +201,7 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
                       datos: { version: datos.version, motivo },
                     });
                     establecerDatos({ ...cuenta, clave: '' });
-                    establecerSesiones([]);
+                    sesiones.reiniciar([]);
                     establecerMotivo('');
                     await cargar();
                     avisar('Sesiones revocadas. La cuenta podrá volver a iniciar sesión.');

@@ -19,6 +19,8 @@ export default defineConfig({
     name: 'chromium-' + width,
     use: {
       ...devices['Desktop Chrome'],
+      // Conserva las barras de desplazamiento de escritorio para detectar saltos de ancho.
+      launchOptions: width >= 1000 ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {},
       viewport: { width, height },
       hasTouch: width < 1000,
       isMobile: width < 1000,
