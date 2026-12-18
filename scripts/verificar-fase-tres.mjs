@@ -180,8 +180,35 @@ try {
   const herramienta = pagina.getByRole('combobox', { name: 'Herramienta' });
   await pagina.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   await herramienta.selectOption('bascula');
-  await pagina.getByRole('button', { name: /010199 · Chorizo de prueba/ }).click();
-  await pagina.getByText('Cambiar PLU', { exact: true }).click();
+  const filaBascula = (nombre) =>
+    pagina.getByRole('listitem').filter({ has: pagina.getByRole('button', { name: nombre }) });
+  const hamburguesa = filaBascula(/010101 · Hamburguesa de prueba/);
+  const abrirHamburguesa = hamburguesa.getByRole('button', { name: /010101 · Hamburguesa/ });
+  await abrirHamburguesa.click();
+  assert.equal(await abrirHamburguesa.getAttribute('aria-expanded'), 'true');
+  await hamburguesa.getByText('Comprobar etiqueta', { exact: true }).click();
+  assert.equal(await hamburguesa.getByLabel('Producto programado').count(), 0);
+  const etiqueta = hamburguesa.getByLabel('Etiqueta de comprobación');
+  await etiqueta.fill('2010101086955');
+  await hamburguesa.getByRole('button', { name: 'Comprobar PLU' }).click();
+  await hamburguesa.getByText(/Coincide con Hamburguesa de prueba/).waitFor();
+  await abrirHamburguesa.press('Enter');
+  assert.equal(await abrirHamburguesa.getAttribute('aria-expanded'), 'false');
+  await pagina.getByText('Claves propuestas para dar de alta', { exact: true }).click();
+  const propuesta = filaBascula(/010103 · Salchicha/);
+  await propuesta.getByRole('button', { name: /010103 · Salchicha/ }).click();
+  assert.equal(await propuesta.getByLabel('Nombre del producto').inputValue(), 'Salchicha');
+  const chorizo = filaBascula(/010199 · Chorizo de prueba/);
+  await chorizo.getByRole('button', { name: /010199 · Chorizo de prueba/ }).click();
+  assert.equal(await propuesta.getByLabel('Nombre del producto').count(), 0);
+  await chorizo.getByText('Comprobar etiqueta', { exact: true }).click();
+  await chorizo.getByLabel('Etiqueta de comprobación').fill('2010101086955');
+  await chorizo.getByRole('button', { name: 'Comprobar PLU' }).click();
+  await chorizo
+    .getByRole('alert')
+    .filter({ hasText: /corresponde a otro producto/ })
+    .waitFor();
+  await chorizo.getByText('Cambiar PLU', { exact: true }).click();
   await pagina.getByLabel('Nuevo PLU').fill('010102');
   await pagina.getByRole('button', { name: 'Guardar nuevo PLU' }).click();
   for (const plu of ['010101', '010102']) {

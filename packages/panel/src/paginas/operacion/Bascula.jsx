@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { precioVigenteBascula } from '@simce/dominio';
 import { consultarApi } from '../../servicios/sesion.js';
 import { FichaProducto } from '../CatalogoOperativo.jsx';
@@ -27,9 +27,89 @@ const propuestas = listaInicial
     return { plu, nombre };
   });
 
+function FilaBascula({ titulo, detalle, abierta, alternar, error, children }) {
+  const id = useId();
+  return (
+    <li className="bascula-fila">
+      <button
+        className="cms-bandeja-fila"
+        type="button"
+        aria-expanded={abierta}
+        aria-controls={id}
+        onClick={alternar}
+      >
+        <strong>{titulo}</strong>
+        <span>{detalle}</span>
+      </button>
+      <div className="bascula-opciones" id={id} hidden={!abierta}>
+        {abierta && children}
+        {abierta && error && (
+          <p className="cms-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function OpcionesProducto({ producto, precio, vista, ocupado, editar, intentar, guardar }) {
+  const { catalogo, perfil } = vista;
+  const especie = catalogo.especies.find((e) => e.uuid === producto.especie_uuid);
+  const actualizar = (datos) =>
+    intentar(() =>
+      guardar(`/productos/${producto.uuid}/bascula`, 'PATCH', {
+        version: producto.version,
+        ...datos,
+      }),
+    );
+  return (
+    <>
+      <p>{[especie?.nombre, producto.presentacion].filter(Boolean).join(' · ')}</p>
+      {editar && producto.activo && precio && producto.precio_bascula_uuid !== precio.uuid && (
+        <button
+          type="button"
+          disabled={ocupado}
+          onClick={() => actualizar({ precioUuid: precio.uuid })}
+        >
+          Confirmar precio en báscula
+        </button>
+      )}
+      {producto.activo && (
+        <ComprobarEtiqueta {...{ vista, ocupado, intentar }} productoUuid={producto.uuid} />
+      )}
+      {editar && (
+        <details className="cms-medios">
+          <summary>Cambiar PLU</summary>
+          <FormularioOperacion
+            ocupado={ocupado}
+            accion={({ plu }) => actualizar({ plu })}
+            boton="Guardar nuevo PLU"
+          >
+            <Campo
+              titulo="Nuevo PLU"
+              nombre="plu"
+              inputMode="numeric"
+              pattern={`[0-9]{${perfil.longitudPlu}}`}
+              maxLength={perfil.longitudPlu}
+              required
+            />
+            <p>
+              El PLU anterior quedará reservado. Programa el nuevo en la báscula y confirma su
+              precio antes de escanear.
+            </p>
+          </FormularioOperacion>
+        </details>
+      )}
+    </>
+  );
+}
+
 export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCatalogo }) {
   const [busqueda, buscar] = useState('');
   const [seleccion, elegir] = useState('');
+  const [fallo, cambiarFallo] = useState(null);
+  const error = fallo?.clave === seleccion ? fallo.mensaje : '';
   const { catalogo, perfil } = vista;
   const disponibles = catalogo.productos.toSorted((a, b) => a.plu.localeCompare(b.plu));
   const faltantes = propuestas.filter(
@@ -39,9 +119,6 @@ export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCa
         (p) => p.nombre.localeCompare(s.nombre, 'es', { sensitivity: 'base' }) === 0,
       ),
   );
-  const sugerencia = faltantes.find((s) => s.plu === seleccion);
-  const producto = disponibles.find((p) => p.uuid === seleccion);
-  const precio = producto && precioVigenteBascula(catalogo.precios, producto.uuid);
   const filtrar = (p) =>
     [p.plu, p.nombre].some((v) =>
       v.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')),
@@ -52,15 +129,16 @@ export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCa
   async function guardar(ruta, metodo, datos) {
     await consultarApi(ruta, { metodo, datos });
     await sincronizar();
-    elegir('');
+    elegir((actual) => (actual === seleccion ? '' : actual));
   }
-  const actualizar = (datos) =>
-    intentar(() =>
-      guardar(`/productos/${producto.uuid}/bascula`, 'PATCH', {
-        version: producto.version,
-        ...datos,
-      }),
-    );
+  function alternar(clave) {
+    elegir((anterior) => (anterior === clave ? '' : clave));
+    cambiarFallo(null);
+  }
+  function intentarEnFila(accion) {
+    cambiarFallo(null);
+    return intentar(accion, (mensaje) => cambiarFallo({ clave: seleccion, mensaje }));
+  }
   return (
     <section className="bascula-panel" aria-labelledby="titulo-bascula">
       <h2 id="titulo-bascula">PLU y báscula</h2>
@@ -92,7 +170,10 @@ export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCa
         titulo="Buscar producto o PLU"
         type="search"
         value={busqueda}
-        onChange={(e) => buscar(e.target.value)}
+        onChange={(e) => {
+          buscar(e.target.value);
+          elegir('');
+        }}
       />
       <div className="operacion-acciones">
         {editar && disponibles.length > 0 && (
@@ -115,67 +196,31 @@ export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCa
         </button>
       </div>
       {disponibles.length ? (
-        <ul className="operacion-lista">
+        <ul className="operacion-lista bascula-lista">
           {!registradosVisibles.length && <li>Sin coincidencias en el catálogo.</li>}
           {registradosVisibles.map((p) => {
             const actual = precioVigenteBascula(catalogo.precios, p.uuid);
             return (
-              <li key={p.uuid}>
-                <button
-                  className="cms-bandeja-fila"
-                  type="button"
-                  aria-pressed={seleccion === p.uuid}
-                  onClick={() => elegir(p.uuid)}
-                >
-                  <strong>
-                    {p.plu} · {p.nombre}
-                  </strong>
-                  <span>{estadoPrecio(p, actual)}</span>
-                </button>
-              </li>
+              <FilaBascula
+                key={p.uuid}
+                titulo={`${p.plu} · ${p.nombre}`}
+                detalle={estadoPrecio(p, actual)}
+                abierta={seleccion === p.uuid}
+                alternar={() => alternar(p.uuid)}
+                error={error}
+              >
+                <OpcionesProducto
+                  {...{ vista, ocupado, editar, guardar }}
+                  producto={p}
+                  precio={actual}
+                  intentar={intentarEnFila}
+                />
+              </FilaBascula>
             );
           })}
         </ul>
       ) : (
         <p>Aún no hay productos registrados. Empieza con las claves propuestas.</p>
-      )}
-      {producto && (
-        <section className="cms-form-gestion" key={producto.uuid}>
-          <h3>
-            {producto.nombre} · {producto.plu}
-          </h3>
-          {precio && <p>Precio vigente {mxn(precio.precio_kg_centavos)}/kg</p>}
-          {editar && (
-            <>
-              {producto.activo && precio && producto.precio_bascula_uuid !== precio.uuid && (
-                <button disabled={ocupado} onClick={() => actualizar({ precioUuid: precio.uuid })}>
-                  Confirmar precio en báscula
-                </button>
-              )}
-              <details className="cms-medios">
-                <summary>Cambiar PLU</summary>
-                <FormularioOperacion
-                  ocupado={ocupado}
-                  accion={({ plu }) => actualizar({ plu })}
-                  boton="Guardar nuevo PLU"
-                >
-                  <Campo
-                    titulo="Nuevo PLU"
-                    nombre="plu"
-                    inputMode="numeric"
-                    pattern={`[0-9]{${perfil.longitudPlu}}`}
-                    maxLength={perfil.longitudPlu}
-                    required
-                  />
-                  <p>
-                    El PLU anterior quedará reservado. Programa el nuevo en la báscula y confirma su
-                    precio antes de escanear.
-                  </p>
-                </FormularioOperacion>
-              </details>
-            </>
-          )}
-        </section>
       )}
       {faltantes.length > 0 && (
         <details className="cms-medios" open={disponibles.length === 0 || undefined}>
@@ -192,36 +237,40 @@ export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCa
           >
             Descargar claves propuestas
           </button>
-          <ul className="operacion-lista">
-            {faltantes.filter(filtrar).map((s) => (
-              <li key={s.plu}>
-                <strong>
-                  {s.plu} · {s.nombre}
-                </strong>
-                {claveUsada(s.plu) && (
-                  <span>Clave ocupada. Escribe otra al registrar el producto.</span>
-                )}
-                {editar && (
-                  <button className="secundario" onClick={() => elegir(s.plu)}>
-                    Registrar {s.nombre}
-                  </button>
-                )}
-              </li>
-            ))}
+          <ul className="operacion-lista bascula-lista">
+            {faltantes.filter(filtrar).map((s) => {
+              const ocupada = claveUsada(s.plu);
+              const titulo = `${s.plu} · ${s.nombre}`;
+              if (!editar)
+                return (
+                  <li key={s.plu}>
+                    <strong>{titulo}</strong>
+                    {ocupada && <span>Clave ocupada</span>}
+                  </li>
+                );
+              return (
+                <FilaBascula
+                  key={s.plu}
+                  titulo={titulo}
+                  detalle={ocupada ? 'Clave ocupada' : 'Registrar producto'}
+                  abierta={seleccion === s.plu}
+                  alternar={() => alternar(s.plu)}
+                  error={error}
+                >
+                  {ocupada && <p>Elige otro PLU para registrar este producto.</p>}
+                  <FichaProducto
+                    sugerencia={{ ...s, plu: ocupada ? '' : s.plu }}
+                    clasificaciones={{ ...catalogo, perfil }}
+                    ocupado={ocupado}
+                    ejecutar={intentarEnFila}
+                    guardar={guardar}
+                  />
+                </FilaBascula>
+              );
+            })}
           </ul>
-          {editar && sugerencia && (
-            <FichaProducto
-              key={sugerencia.plu}
-              sugerencia={{ ...sugerencia, plu: claveUsada(sugerencia.plu) ? '' : sugerencia.plu }}
-              clasificaciones={{ ...catalogo, perfil }}
-              ocupado={ocupado}
-              ejecutar={intentar}
-              guardar={guardar}
-            />
-          )}
         </details>
       )}
-      <ComprobarEtiqueta {...{ vista, ocupado, intentar }} />
     </section>
   );
 }

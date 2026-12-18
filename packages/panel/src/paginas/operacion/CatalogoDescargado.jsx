@@ -118,12 +118,14 @@ export function CatalogoDescargado({ vista, ocupado }) {
   );
 }
 
-export function ComprobarEtiqueta({ vista, ocupado, intentar }) {
+export function ComprobarEtiqueta({ vista, ocupado, intentar, productoUuid }) {
   const [resultado, cambiarResultado] = useState('');
   return (
     <div className="operacion-verificacion">
       <details className="cms-medios">
-        <summary>Comprobar una etiqueta programada</summary>
+        <summary>
+          {productoUuid ? 'Comprobar etiqueta' : 'Comprobar una etiqueta programada'}
+        </summary>
         <FormularioOperacion
           ocupado={ocupado}
           boton="Comprobar PLU"
@@ -131,7 +133,7 @@ export function ComprobarEtiqueta({ vista, ocupado, intentar }) {
             intentar(() => {
               cambiarResultado('');
               const lectura = identificarEtiqueta(datos.codigo, vista.catalogo, vista.perfil);
-              if (lectura.producto.uuid !== datos.producto)
+              if (lectura.producto.uuid !== (productoUuid ?? datos.producto))
                 throw new Error('El PLU de la etiqueta corresponde a otro producto.');
               const precio = precioVigenteBascula(lectura.precios, lectura.producto.uuid);
               const comparacion = precio
@@ -143,12 +145,14 @@ export function ComprobarEtiqueta({ vista, ocupado, intentar }) {
             })
           }
         >
-          <Selector
-            titulo="Producto programado"
-            nombre="producto"
-            required
-            valores={opciones(vista.catalogo.productos, { soloActivos: true })}
-          />
+          {!productoUuid && (
+            <Selector
+              titulo="Producto programado"
+              nombre="producto"
+              required
+              valores={opciones(vista.catalogo.productos, { soloActivos: true })}
+            />
+          )}
           <Campo
             titulo="Etiqueta de comprobación"
             nombre="codigo"
