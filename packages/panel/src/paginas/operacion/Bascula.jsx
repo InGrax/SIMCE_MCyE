@@ -6,6 +6,18 @@ import { ComprobarEtiqueta } from './CatalogoDescargado.jsx';
 import { Campo, descargarBlob, FormularioOperacion, mxn } from './controles.jsx';
 import listaInicial from './plu-iniciales.csv?raw';
 
+function estadoPrecio(producto, precio) {
+  if (!producto.activo) return 'Inactivo';
+  if (!precio) return 'Sin precio vigente';
+  const estado =
+    producto.precio_bascula_uuid !== precio.uuid
+      ? 'Por confirmar'
+      : precio.simulado
+        ? 'Simulado'
+        : 'Confirmado';
+  return `${mxn(precio.precio_kg_centavos)}/kg · ${estado}`;
+}
+
 const propuestas = listaInicial
   .trim()
   .split(/\r?\n/)
@@ -118,13 +130,7 @@ export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCa
                   <strong>
                     {p.plu} · {p.nombre}
                   </strong>
-                  <span>
-                    {!p.activo
-                      ? 'Inactivo'
-                      : !actual
-                        ? 'Sin precio vigente'
-                        : `${mxn(actual.precio_kg_centavos)}/kg · ${p.precio_bascula_uuid === actual.uuid ? 'Confirmado' : 'Por confirmar'}`}
-                  </span>
+                  <span>{estadoPrecio(p, actual)}</span>
                 </button>
               </li>
             );

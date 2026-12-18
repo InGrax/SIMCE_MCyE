@@ -31,6 +31,7 @@ export const perfilOperativoInicial = Object.freeze({
   version: 'EAN13-6PLU-5IMP-v1',
   resolucionGramos: 5,
 });
+export const motivoPrecioPrueba = 'Simulación de báscula para prueba de escaneo EAN-13';
 const maximoGramos = 999_999_999;
 const maximoCentavos = 9_999_999_999;
 
@@ -193,7 +194,11 @@ export function calcularRenglon(estado, datos, contexto, anteriores = []) {
     'PLU_SIN_PRECIO',
     'Selecciona la versión del precio aplicado a la etiqueta o la captura.',
   );
-  const fuente = datos.automatico ? 'Programación confirmada de báscula' : datos.fuentePrecio;
+  const fuente = datos.automatico
+    ? precio.simulado
+      ? 'Simulador de báscula (prueba)'
+      : 'Programación confirmada de báscula'
+    : datos.fuentePrecio;
   exigir(
     typeof fuente === 'string' && fuente.trim(),
     'PRECIO_ETIQUETA_NO_VERIFICADO',

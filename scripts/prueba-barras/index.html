@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Etiquetas de prueba · SIMCE</title>
+    <link rel="stylesheet" href="./etiquetas.css" />
+  </head>
+  <body>
+    <header>
+      <div class="ancho">
+        <strong class="marca">
+          <svg viewBox="0 0 32 28" width="32" height="28" fill="currentColor" aria-hidden="true">
+            <path
+              d="M0 2h3v24H0zm5 0h1v20H5zm3 0h4v20H8zm6 0h2v24h-2zm4 0h1v20h-1zm3 0h4v20h-4zm6 0h1v20h-1zm3 0h2v24h-2z"
+            />
+          </svg>
+          SIMCE
+        </strong>
+        <span>Simulador de báscula</span>
+        <a href="/panel/" id="panel" hidden>Abrir panel ↗</a>
+      </div>
+    </header>
+    <main class="ancho">
+      <div class="cabecera">
+        <div>
+          <h1>Etiquetas de prueba</h1>
+          <p>Escanea una pieza de cada producto y compara el total con tu remisión.</p>
+        </div>
+        <button id="imprimir-todas" class="principal">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM17 11h2" />
+          </svg>
+          Imprimir las 9 etiquetas
+        </button>
+      </div>
+      <div class="espacio">
+        <section class="catalogo" aria-label="Productos de prueba">
+          <div class="columnas" aria-hidden="true">
+            <span>Producto</span><span>PLU</span><span>MXN/kg</span>
+          </div>
+          <div id="lista"></div>
+          <label class="movil">Producto y PLU<select id="selector"></select></label>
+          <div class="suma">
+            <div><strong>Total de la hoja</strong><span>9 piezas</span></div>
+            <div id="total" aria-live="polite"></div>
+          </div>
+        </section>
+        <section class="editor" aria-label="Vista de etiqueta">
+          <div class="barra">
+            <strong id="posicion"></strong>
+            <button id="anterior" aria-label="Etiqueta anterior">←</button>
+            <button id="siguiente" aria-label="Etiqueta siguiente">→</button>
+          </div>
+          <div id="vista"></div>
+          <div class="edicion">
+            <label for="peso">Peso de la pieza (g)</label>
+            <div class="pasos">
+              <button id="menos" aria-label="Restar 5 gramos">−</button>
+              <input id="peso" inputmode="numeric" type="number" min="5" step="5" required />
+              <button id="mas" aria-label="Sumar 5 gramos">+</button>
+            </div>
+          </div>
+          <p id="error" role="alert" hidden></p>
+          <div class="acciones">
+            <button id="restaurar" class="texto">Restablecer pesos</button>
+            <button id="imprimir">Imprimir etiqueta</button>
+          </div>
+        </section>
+      </div>
+      <p class="ayuda">
+        Imprime al 100 % en papel carta o A4, sin encabezados ni pies. Los precios y las especies
+        son de ensayo.
+      </p>
+      <details>
+        <summary>Probar otro PLU o importe</summary>
+        <form id="manual">
+          <label
+            >PLU (6 dígitos)<input
+              id="plu"
+              inputmode="numeric"
+              maxlength="6"
+              pattern="[0-9]{6}"
+              value="000000"
+              required
+          /></label>
+          <label
+            >Importe total (MXN)<input id="importe" inputmode="decimal" value="86.95" required
+          /></label>
+          <button>Generar código manual</button>
+        </form>
+        <p>Usa el PLU 000000 para comprobar cómo responde el panel a un producto desconocido.</p>
+        <p id="error-manual" role="alert" hidden></p>
+        <div id="control" hidden></div>
+        <button id="imprimir-manual" hidden>Imprimir código manual</button>
+      </details>
+    </main>
+    <template id="plantilla">
+      <article class="etiqueta">
+        <div class="identidad"><span>SIMCE · PRUEBA</span><strong class="clave"></strong></div>
+        <h2></h2>
+        <p class="descripcion"></p>
+        <div class="valores">
+          <div>Peso neto<strong class="kg"></strong></div>
+          <div>MXN/kg<strong class="precio"></strong></div>
+          <div>Total MXN<strong class="importe"></strong></div>
+        </div>
+        <svg class="barras" viewBox="0 0 117 77" aria-hidden="true"></svg>
+        <output aria-label="Código EAN-13"></output>
+      </article>
+    </template>
+    <section id="hoja" aria-label="Etiquetas para imprimir"></section>
+    <script type="module" src="./etiquetas.js"></script>
+  </body>
+</html>

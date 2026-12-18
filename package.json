@@ -21,6 +21,8 @@
     "check:repo": "node scripts/verificar-repositorio.mjs",
     "db:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/crear-base-datos-local.ps1",
     "prototype": "node scripts/prototipo-fase-cero.mjs",
+    "prueba:barras": "node scripts/prueba-barras/panel-prueba.mjs",
+    "check:barras": "node scripts/prueba-barras/verificar.mjs",
     "dev:fase1": "node scripts/iniciar-fase-uno.mjs",
     "check:fase1": "node scripts/verificar-fase-uno.mjs",
     "check:fase2": "node scripts/verificar-fase-dos.mjs",

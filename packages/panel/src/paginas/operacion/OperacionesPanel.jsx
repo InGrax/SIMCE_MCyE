@@ -208,6 +208,15 @@ export function OperacionesPanel({
           <small>Hay operaciones pendientes desde hace más de siete días.</small>
         )}
       </header>
+      {vista?.catalogo?.precios.some(
+        (precio) =>
+          precio.simulado &&
+          vista.catalogo.productos.some((p) => p.activo && precio.uuid === p.precio_bascula_uuid),
+      ) && (
+        <p className="operacion-aviso" role="note">
+          Hay precios de prueba. Usa las etiquetas del simulador solo para ensayos.
+        </p>
+      )}
       {falla && falla.codigo !== 'SIN_CONEXION' && (
         <div className="cms-error" role="alert">
           {falla.message}

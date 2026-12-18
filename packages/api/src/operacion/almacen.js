@@ -1,4 +1,4 @@
-import { aplicarCambiosOperativos, tablasOperativas } from '@simce/dominio';
+import { aplicarCambiosOperativos, motivoPrecioPrueba, tablasOperativas } from '@simce/dominio';
 
 const json = (dato) => (typeof dato === 'string' ? JSON.parse(dato) : dato);
 const registrosVacios = () => Object.fromEntries(tablasOperativas.map((tipo) => [tipo, []]));
@@ -44,11 +44,12 @@ function sesionDatos(estado, trx, catalogo, cache) {
       return {
         ...datos,
         precios: datos.precios.map(
-          ({ uuid, producto_uuid, precio_kg_centavos, vigente_desde }) => ({
+          ({ uuid, producto_uuid, precio_kg_centavos, vigente_desde, motivo }) => ({
             uuid,
             producto_uuid,
             precio_kg_centavos,
             vigente_desde,
+            ...(motivo === motivoPrecioPrueba && { simulado: true }),
           }),
         ),
       };

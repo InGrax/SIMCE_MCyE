@@ -8,6 +8,26 @@ import {
 import { escenario } from './operacion.fixture.js';
 
 describe('captura y cierre operativo', () => {
+  it('distingue el simulador de una confirmación física y mantiene la validación del precio', () => {
+    const s = escenario();
+    s.precio.simulado = true;
+    s.precio.vigente_desde = '2026-11-01';
+    s.crearRemision();
+    const datos = s.renglon({
+      automatico: true,
+      origen: 'ESCANEO',
+      codigo: '2010101086955',
+      versionProducto: 1,
+      versionPerfil: 'EAN13-6PLU-5IMP-v1',
+    });
+    expect(() => s.cambiarRemision('AGREGAR_RENGLON', datos)).toThrowError(
+      expect.objectContaining({ codigo: 'PRECIO_SIN_PROGRAMAR' }),
+    );
+    s.producto.precio_bascula_uuid = s.precio.uuid;
+    const { renglones } = s.cambiarRemision('AGREGAR_RENGLON', datos);
+    expect(renglones[0].fuentePrecio).toBe('Simulador de báscula (prueba)');
+  });
+
   it('requiere la programación vigente y resuelve una lectura pendiente en el mismo guardado', () => {
     const s = escenario();
     s.precio.vigente_desde = '2026-11-01';
