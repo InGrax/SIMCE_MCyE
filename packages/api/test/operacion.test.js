@@ -456,7 +456,11 @@ describe.each(modos)('operación persistente en %s', (modo) => {
     expect((await emitir()).estado).toBe('APLICADA');
     const antes = await servicio.datos();
     const pdf = await servicio.pdf(documentoUuid);
-    const series = (await almacen.leer()).operacion?.series;
+    const leerSeries = async () =>
+      db
+        ? db('consecutivos_folio').select('serie', 'valor').orderBy('serie')
+        : (await almacen.leer()).operacion.series;
+    const series = await leerSeries();
     const segundo = await emitir();
     const otro = crearServicioOperacion(
       crearAlmacenOperacion(db ? almacen : new AlmacenCmsArchivo(almacen.archivo), catalogo, db),
@@ -464,8 +468,10 @@ describe.each(modos)('operación persistente en %s', (modo) => {
     expect(pdf.equals(await otro.pdf(documentoUuid))).toBe(true);
     expect(segundo).toMatchObject({ estado: 'RECHAZADA', codigo: 'DOCUMENTO_DUPLICADO' });
     const despues = await otro.datos();
-    expect(despues.documentos).toEqual(antes.documentos);
-    expect(despues.movimientos).toEqual(antes.movimientos);
-    expect((await almacen.leer()).operacion?.series).toEqual(series);
+    // El orden de lectura de MySQL puede diferir del orden de inserción en la caché.
+    const ordenar = (registros) => registros.toSorted((a, b) => a.uuid.localeCompare(b.uuid));
+    expect(ordenar(despues.documentos)).toEqual(ordenar(antes.documentos));
+    expect(ordenar(despues.movimientos)).toEqual(ordenar(antes.movimientos));
+    expect(await leerSeries()).toEqual(series);
   });
 });
