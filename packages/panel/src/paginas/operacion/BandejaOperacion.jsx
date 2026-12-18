@@ -32,7 +32,11 @@ export function BandejaOperacion({
         </div>
       )}
       <div
-        className={`cms-bandeja-columnas${listado ? '' : ' cms-bandeja-sin-listado'}`}
+        className={
+          detalle
+            ? `cms-bandeja-columnas${listado ? '' : ' cms-bandeja-sin-listado'}`
+            : 'cms-bandeja-vacia'
+        }
         data-detalle={mostrarDetalle}
       >
         {listado && (
@@ -47,6 +51,7 @@ export function BandejaOperacion({
         )}
         <section
           ref={panel}
+          hidden={!detalle}
           className="cms-bandeja-detalle"
           aria-label="Detalle y acciones"
           tabIndex={-1}

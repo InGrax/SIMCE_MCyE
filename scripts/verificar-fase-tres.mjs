@@ -174,6 +174,7 @@ try {
   await pagina.getByLabel('Contraseña', { exact: true }).fill(clave);
   await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
   await pagina.getByRole('heading', { name: 'Solicitudes', exact: true }).waitFor();
+  await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   const navegacion = pagina.getByRole('navigation', { name: 'Navegación del panel' });
   for (const nombre of ['Participantes', 'Talleres', 'Contenido', 'Bitácora'])
     await navegacion.getByRole('button', { name: nombre, exact: true }).waitFor();
@@ -359,6 +360,7 @@ try {
   assert.match(provisional.nombre, /^PROV-.+\.pdf$/);
   assert.equal((await operacion.datos()).remisiones.length, 0);
   // SEC-19: la cola conserva su autor al salir y cambiar de cuenta en el mismo navegador.
+  await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   await pagina.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await pagina.getByRole('button', { name: 'Iniciar sesión' }).waitFor();
   await contexto.setOffline(false);
@@ -366,6 +368,7 @@ try {
     await pagina.getByLabel('Correo', { exact: true }).fill(correo);
     await pagina.getByLabel('Contraseña', { exact: true }).fill(clave);
     await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
     await pagina
       .getByRole('navigation', { name: 'Navegación del panel' })
       .getByRole('button', { name: 'Operación', exact: true })
@@ -375,6 +378,7 @@ try {
   await pagina.getByText(/Con conexión · 0 pendientes/).waitFor();
   assert.equal(await pagina.getByRole('button', { name: /Destino sintético.*PROV-/ }).count(), 0);
   assert.equal((await operacion.datos()).remisiones.length, 0);
+  await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   await pagina.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await entrar(usuario.correo);
   await pagina.getByText(/Con conexión · 0 pendientes/).waitFor({ timeout: 35_000 });

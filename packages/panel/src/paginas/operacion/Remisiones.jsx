@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FileText, Plus } from 'lucide-react';
 import { agruparPartidas, faltantesRemision, hoyOperativo, totalesRenglones } from '@simce/dominio';
 import { Captura } from './Captura.jsx';
 import { BandejaOperacion } from './BandejaOperacion.jsx';
@@ -302,7 +303,7 @@ export function Remisiones({
               mostrarDetalle(true);
             }}
           >
-            Nueva remisión
+            <Plus size={18} aria-hidden="true" /> Nueva remisión
           </button>
           <details className="cms-medios operacion-filtros">
             <summary>Más filtros</summary>
@@ -355,7 +356,8 @@ export function Remisiones({
               ))}
             </ul>
           ) : (
-            <div className="cms-vacio">
+            <div className="cms-vacio cms-detalle-vacio">
+              <FileText size={28} aria-hidden="true" />
               <strong>
                 {vista.remisiones.length ? 'Sin resultados' : 'Todavía no hay remisiones'}
               </strong>
@@ -392,12 +394,7 @@ export function Remisiones({
             key={remision.uuid}
             {...{ remision, vista, registrar, ocupado, administra, usuario, descargar, abrir }}
           />
-        ) : (
-          <div className="cms-vacio cms-detalle-vacio">
-            <strong>Selecciona una remisión</strong>
-            <p>El detalle, la captura y los documentos se muestran en este espacio.</p>
-          </div>
-        )
+        ) : null
       }
     />
   );

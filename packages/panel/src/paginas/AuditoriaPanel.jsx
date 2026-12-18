@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { consultarApi } from '../servicios/sesion.js';
 import { fechaPanel } from './DetalleAtencion.jsx';
 
@@ -28,6 +29,16 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
     <section className="cms-auditoria" aria-labelledby="titulo-auditoria">
       <div className="cms-bandeja-barra">
         <h2 id="titulo-auditoria">Actividad registrada</h2>
+        <button
+          className="secundario cms-actualizar"
+          type="button"
+          disabled={ocupado}
+          onClick={() => ejecutar(() => cargar(consulta, pagina))}
+          aria-label="Actualizar bitácora"
+          title="Actualizar bitácora"
+        >
+          <RefreshCw size={17} aria-hidden="true" /> <span>Actualizar bitácora</span>
+        </button>
       </div>
       <form
         onSubmit={(e) => {
@@ -58,9 +69,6 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
             </label>
           ))}
           <button type="submit">Filtrar bitácora</button>
-          <button type="button" onClick={() => ejecutar(() => cargar(consulta, pagina))}>
-            Actualizar bitácora
-          </button>
         </fieldset>
       </form>
       <p role="status">
@@ -69,18 +77,27 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
       <ol>
         {eventos.map((e) => (
           <li key={e.id}>
-            <time dateTime={e.momento}>{fechaPanel(e.momento)}</time>
-            <strong>{e.accion.toLowerCase().replaceAll('_', ' ')}</strong>
-            <small>
-              Entidad: {e.entidad ?? 'Registro histórico'} · Recurso: {e.recurso} · Cuenta:{' '}
-              {e.usuarioId}
-            </small>
-            {e.origen && (
-              <small>
-                Origen: {e.origen.canal}
-                {e.origen.dispositivoUuid ? ` · ${e.origen.dispositivoUuid}` : ''}
-              </small>
-            )}
+            <div>
+              <strong>{e.accion.toLowerCase().replaceAll('_', ' ')}</strong>
+              <time dateTime={e.momento}>{fechaPanel(e.momento)}</time>
+            </div>
+            <dl>
+              <dt>Entidad</dt>
+              <dd>{e.entidad ?? 'Registro histórico'}</dd>
+              <dt>Recurso</dt>
+              <dd>{e.recurso}</dd>
+              <dt>Cuenta</dt>
+              <dd>{e.usuarioId}</dd>
+              {e.origen && (
+                <>
+                  <dt>Origen</dt>
+                  <dd>
+                    {e.origen.canal}
+                    {e.origen.dispositivoUuid ? ` · ${e.origen.dispositivoUuid}` : ''}
+                  </dd>
+                </>
+              )}
+            </dl>
             {('anterior' in e || 'posterior' in e) && (
               <details>
                 <summary>Ver cambio registrado</summary>
@@ -96,6 +113,7 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
       <div className="cms-bandeja-barra">
         <button
           type="button"
+          className="secundario"
           disabled={ocupado || pagina === 1}
           onClick={() => ejecutar(() => cargar(consulta, pagina - 1))}
         >
@@ -103,6 +121,7 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
         </button>
         <button
           type="button"
+          className="secundario"
           disabled={ocupado || eventos.length < 100}
           onClick={() => ejecutar(() => cargar(consulta, pagina + 1))}
         >

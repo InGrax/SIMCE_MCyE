@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Check, History, MessageSquareText, X } from 'lucide-react';
 import { consultarApi } from '../servicios/sesion.js';
 
 export const etiquetasEstado = {
@@ -50,7 +51,9 @@ export function EstadoSolicitud({ estado }) {
 function Historial({ eventos: lista = [] }) {
   return (
     <details className="cms-detalle-historial">
-      <summary>Historial</summary>
+      <summary>
+        <History size={16} aria-hidden="true" /> Historial
+      </summary>
       {lista.length ? (
         <ol>
           {lista.toReversed().map((h, i) => (
@@ -209,17 +212,20 @@ export function DetalleSolicitud({ registro, social, ejecutar, ocupado, cargar }
           </button>
         </div>
       )}
-      <div className="cms-detalle-controles cms-solicitud-acciones">
-        <Historial eventos={registro.historial} />
-        <button
-          type="button"
-          className="secundario"
-          disabled={ocupado || Boolean(accion)}
-          onClick={() => elegirAccion(cancelada ? 'reabrir' : 'cancelar')}
-        >
-          {cancelada ? 'Reabrir solicitud' : 'Cancelar solicitud'}
-        </button>
-      </div>
+      <h3>
+        <MessageSquareText size={18} aria-hidden="true" /> Conversación
+      </h3>
+      <ol className="cms-conversacion">
+        {conversacion.map((m, i) => (
+          <li key={i} data-autor={m.titulo}>
+            <div>
+              <strong>{m.titulo}</strong>
+              <time dateTime={m.momento ?? undefined}>{fechaPanel(m.momento)}</time>
+            </div>
+            <p className="consulta-mensaje">{m.texto}</p>
+          </li>
+        ))}
+      </ol>
       {accion && (
         <FormularioGestion
           key={accion}
@@ -239,7 +245,7 @@ export function DetalleSolicitud({ registro, social, ejecutar, ocupado, cargar }
         !accion && (
           <form className="cms-responder" onSubmit={decidir}>
             <h3>Resolver solicitud</h3>
-            <p>La decisión publica un mensaje automático y envía una copia por correo.</p>
+            <p>Al aceptar o rechazar, se publica la respuesta y se envía una copia por correo.</p>
             <details>
               <summary>Añadir una nota (opcional)</summary>
               <label>
@@ -255,31 +261,30 @@ export function DetalleSolicitud({ registro, social, ejecutar, ocupado, cargar }
             </details>
             <div className="cms-acciones">
               <button value="aceptar" disabled={ocupado || registro.estado === 'aceptada'}>
-                Aceptar
+                <Check size={18} aria-hidden="true" /> Aceptar
               </button>
               <button
                 value="rechazar"
                 className="secundario"
                 disabled={ocupado || registro.estado === 'rechazada'}
               >
-                Rechazar
+                <X size={18} aria-hidden="true" /> Rechazar
               </button>
             </div>
           </form>
         )
       )}
-      <h3>Conversación</h3>
-      <ol className="cms-conversacion">
-        {conversacion.map((m, i) => (
-          <li key={i} data-autor={m.titulo}>
-            <div>
-              <strong>{m.titulo}</strong>
-              <time dateTime={m.momento ?? undefined}>{fechaPanel(m.momento)}</time>
-            </div>
-            <p className="consulta-mensaje">{m.texto}</p>
-          </li>
-        ))}
-      </ol>
+      <div className="cms-detalle-controles">
+        <Historial eventos={registro.historial} />
+        <button
+          type="button"
+          className="secundario"
+          disabled={ocupado || Boolean(accion)}
+          onClick={() => elegirAccion(cancelada ? 'reabrir' : 'cancelar')}
+        >
+          {cancelada ? 'Reabrir solicitud' : 'Cancelar solicitud'}
+        </button>
+      </div>
     </div>
   );
 }

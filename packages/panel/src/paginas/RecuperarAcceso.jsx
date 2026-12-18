@@ -1,8 +1,10 @@
+import { MarcaPanel } from './PanelMarco.jsx';
+
 export function RecuperarAcceso({ ejecutar, ocupado, estado, volver }) {
   return (
     <main className="cms-acceso">
       <section className="cms-login">
-        <p className="cms-marca">SIMCE · CEA</p>
+        <MarcaPanel />
         <h1>Recupera tu acceso</h1>
         <p>Escribe el correo de tu cuenta. Te enviaremos un enlace válido durante 30 minutos.</p>
         {estado}
@@ -31,7 +33,7 @@ export function RestablecerAcceso({ ejecutar, ocupado, estado, volver }) {
   return (
     <main className="cms-acceso">
       <section className="cms-login">
-        <p className="cms-marca">SIMCE · CEA</p>
+        <MarcaPanel />
         <h1>Define tu nueva contraseña</h1>
         <p>Usa al menos 10 caracteres. El enlace solo puede utilizarse una vez.</p>
         {estado}

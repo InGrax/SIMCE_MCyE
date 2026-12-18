@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { consultarApi } from '../servicios/sesion.js';
 
 const roles = {
@@ -13,6 +14,7 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
   const [datos, establecerDatos] = useState(nuevo);
   const [sesiones, establecerSesiones] = useState(null);
   const [motivo, establecerMotivo] = useState('');
+  const tituloEditor = useRef(null);
   async function cargar() {
     establecerUsuarios(await consultarApi('/usuarios'));
   }
@@ -23,6 +25,12 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
     establecerDatos(usuario ? { ...usuario, clave: '' } : nuevo());
     establecerSesiones(null);
     establecerMotivo('');
+  }
+  function abrirCuenta(usuario) {
+    seleccionar(usuario);
+    if (matchMedia('(max-width: 800px)').matches) {
+      requestAnimationFrame(() => tituloEditor.current?.focus());
+    }
   }
   async function guardar(evento) {
     evento.preventDefault();
@@ -53,31 +61,41 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
           disabled={ocupado}
           onClick={() => ejecutar(cargar)}
         >
-          Actualizar cuentas
+          <RefreshCw size={16} aria-hidden="true" /> Actualizar cuentas
         </button>
-        <button type="button" disabled={ocupado} onClick={() => seleccionar(null)}>
-          Nueva cuenta
+        <button type="button" disabled={ocupado} onClick={() => abrirCuenta(null)}>
+          <Plus size={18} aria-hidden="true" /> Nueva cuenta
         </button>
       </div>
       <div className="cms-columnas">
         <aside className="cms-listado">
+          <p className="cms-resultado-cantidad">
+            {usuarios.length} {usuarios.length === 1 ? 'cuenta' : 'cuentas'}
+          </p>
           <ul>
             {usuarios.map((u) => (
               <li key={u.id}>
                 <button
                   type="button"
+                  className="cms-entrada"
+                  aria-label={`${u.correo} · ${roles[u.rol]} · ${u.activo ? 'Activa' : 'Inactiva'}`}
                   disabled={ocupado}
                   aria-pressed={datos.id === u.id}
-                  onClick={() => seleccionar(u)}
+                  onClick={() => abrirCuenta(u)}
                 >
-                  {u.correo} · {roles[u.rol]} · {u.activo ? 'Activa' : 'Inactiva'}
+                  <strong>{u.correo}</strong>
+                  <span className="cms-publicacion" data-publicada={u.activo}>
+                    {roles[u.rol]} · {u.activo ? 'Activa' : 'Inactiva'}
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
         </aside>
         <div className="cms-editor">
-          <h2>{datos.id ? 'Editar cuenta' : 'Crear cuenta'}</h2>
+          <h2 ref={tituloEditor} tabIndex={-1}>
+            {datos.id ? 'Editar cuenta' : 'Crear cuenta'}
+          </h2>
           <form onSubmit={guardar}>
             <fieldset disabled={ocupado}>
               <label>
@@ -125,7 +143,7 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
                 </>
               ) : (
                 <>
-                  <label>
+                  <label className="cms-check">
                     <input
                       type="checkbox"
                       checked={datos.activo}
@@ -147,6 +165,7 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
               <h3>Sesiones</h3>
               <button
                 type="button"
+                className="secundario"
                 disabled={ocupado}
                 onClick={() =>
                   ejecutar(async () =>
@@ -184,7 +203,7 @@ export function UsuariosPanel({ ejecutar, ocupado, avisar }) {
                     disabled={ocupado}
                   />
                 </label>
-                <button type="submit" disabled={ocupado}>
+                <button type="submit" className="peligro" disabled={ocupado}>
                   Revocar todas las sesiones
                 </button>
               </form>

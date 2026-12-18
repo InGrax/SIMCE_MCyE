@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
+import './gestor.css';
+import './editores.css';
+import './bandejas.css';
 import { rolesOperativos } from '@simce/dominio';
 import { consultarApi, establecerSesion, renovarSesion } from '../servicios/sesion.js';
 import { Prototipo } from './Prototipo.jsx';
@@ -12,14 +16,13 @@ import {
   nuevaFichaContenido,
 } from './estadoContenido.js';
 import { SolicitudesPanel } from './SolicitudesPanel.jsx';
-import { PanelMarco } from './PanelMarco.jsx';
+import { MarcaPanel, PanelMarco } from './PanelMarco.jsx';
 import { OperacionesPanel } from './operacion/OperacionesPanel.jsx';
 import { operacionLocal } from '../local/operacion.js';
 import { sincronizarOperacionLocal } from '../servicios/operacion.js';
 import { UsuariosPanel } from './UsuariosPanel.jsx';
 import { AuditoriaPanel } from './AuditoriaPanel.jsx';
 import { RecuperarAcceso, RestablecerAcceso } from './RecuperarAcceso.jsx';
-import './gestor.css';
 
 const nombres = {
   area: 'Áreas',
@@ -73,9 +76,9 @@ function Acceso({ recibir, ejecutar, ocupado, estado, recuperar }) {
   return (
     <main className="cms-acceso">
       <section className="cms-login">
-        <p className="cms-marca">SIMCE · CEA</p>
-        <h1>Gestión de contenido</h1>
-        <p>Actualiza la información pública del Módulo de Carnes y Embutidos.</p>
+        <MarcaPanel />
+        <h1>Acceso al panel</h1>
+        <p>Ingresa con tu cuenta del CEA para administrar el módulo.</p>
         {estado}
         <form
           onSubmit={(e) => {
@@ -105,12 +108,16 @@ function Acceso({ recibir, ejecutar, ocupado, estado, recuperar }) {
               maxLength={200}
             />
           </label>
-          <button disabled={ocupado}>Iniciar sesión</button>
+          <button disabled={ocupado}>
+            Iniciar sesión <ArrowRight size={18} aria-hidden="true" />
+          </button>
         </form>
         <button type="button" className="secundario" disabled={ocupado} onClick={recuperar}>
           Olvidé mi contraseña
         </button>
-        <a href="/">Volver al portal público</a>
+        <a href="/">
+          <ArrowLeft size={16} aria-hidden="true" /> Volver al portal público
+        </a>
       </section>
     </main>
   );
@@ -120,6 +127,7 @@ function CambioClave({ recibir, ejecutar, ocupado, volver, estado }) {
   return (
     <main className="cms-acceso">
       <section className="cms-login">
+        <MarcaPanel />
         <h1>Cambia tu contraseña inicial</h1>
         <p>Elige una contraseña personal de al menos 10 caracteres.</p>
         {estado}
@@ -162,7 +170,9 @@ function CambioClave({ recibir, ejecutar, ocupado, volver, estado }) {
         <button type="button" className="secundario" disabled={ocupado} onClick={volver}>
           Volver al inicio de sesión
         </button>
-        <a href="/">Volver al portal público</a>
+        <a href="/">
+          <ArrowLeft size={16} aria-hidden="true" /> Volver al portal público
+        </a>
       </section>
     </main>
   );
@@ -771,6 +781,9 @@ export function GestorContenido() {
         <Prototipo />
       </>
     );
+  const entradas = ['talleres', 'contenido'].includes(vistaActual)
+    ? contenido?.entradas.filter((e) => e.tipo === tipo).sort((a, b) => a.orden - b.orden)
+    : undefined;
   return (
     <PanelMarco
       usuario={sesion.usuario}
@@ -832,41 +845,52 @@ export function GestorContenido() {
               </label>
             )}
             <button type="button" disabled={ocupado} onClick={() => abrirEditor(null)}>
+              <Plus size={18} aria-hidden="true" />
               {vistaActual === 'talleres' ? 'Crear taller' : 'Crear entrada'}
             </button>
           </div>
           <aside className="cms-listado">
+            <p className="cms-resultado-cantidad">
+              {entradas
+                ? `${entradas.length} ${entradas.length === 1 ? 'registro' : 'registros'}`
+                : 'Cargando entradas…'}
+            </p>
+            {entradas?.length === 0 && (
+              <p className="cms-vacio">
+                {tipo === 'taller'
+                  ? 'Aquí aparecerán los talleres que guardes.'
+                  : 'Aquí aparecerán las entradas que guardes.'}
+              </p>
+            )}
             <ul>
-              {contenido?.entradas
-                .filter((e) => e.tipo === tipo)
-                .sort((a, b) => a.orden - b.orden)
-                .map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="cms-entrada"
-                      aria-pressed={entrada?.id === item.id}
-                      disabled={ocupado}
-                      onClick={() => abrirEditor(item)}
+              {entradas?.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="cms-entrada"
+                    aria-pressed={entrada?.id === item.id}
+                    disabled={ocupado}
+                    onClick={() => abrirEditor(item)}
+                  >
+                    <strong>{item.borrador.nombre ?? item.borrador.titulo}</strong>
+                    <span
+                      className="cms-publicacion"
+                      data-publicada={Boolean(item.publicado && !item.archivadoEn)}
                     >
-                      <strong>{item.borrador.nombre ?? item.borrador.titulo}</strong>
-                      <span>
-                        {item.archivadoEn ? 'Archivado' : item.publicado ? 'Publicado' : 'Borrador'}
-                        {item.publicado &&
-                        (item.tipo === 'taller'
-                          ? hayCambiosTallerPublico(item)
-                          : hayCambiosContenidoPublico(item))
-                          ? ' · cambios pendientes'
-                          : ''}
-                      </span>
-                      <span>
-                        {item.validacion === 'referencia'
-                          ? 'Contenido de referencia por validar'
-                          : ''}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      {item.archivadoEn ? 'Archivado' : item.publicado ? 'Publicado' : 'Borrador'}
+                      {item.publicado &&
+                      (item.tipo === 'taller'
+                        ? hayCambiosTallerPublico(item)
+                        : hayCambiosContenidoPublico(item))
+                        ? ' · cambios pendientes'
+                        : ''}
+                    </span>
+                    {item.validacion === 'referencia' && (
+                      <span>Contenido de referencia por validar</span>
+                    )}
+                  </button>
+                </li>
+              ))}
             </ul>
           </aside>
           <section className="cms-editor" aria-labelledby="cms-titulo-editor">
