@@ -220,38 +220,10 @@
     opacity: 1;
   }
 }
-.cms-acceso {
+.cms-sesion {
   min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(0, 456px);
-  place-content: center;
-  padding: 24px 16px;
-}
-.cms-login {
-  padding: clamp(20px, 4vw, 40px);
-  background: white;
-  border: 1px solid var(--linea);
-  border-radius: 20px;
-  box-shadow: 0 12px 40px #40191c09;
-}
-.cms-login h1 {
-  margin: 36px 0 8px;
-  font-size: 2rem;
-}
-.cms-login h1 + p {
-  color: var(--p-muted);
-  margin-bottom: 24px;
-}
-.cms-login button,
-.cms-login > a {
-  width: 100%;
-  min-height: 48px;
-}
-.cms-login > button {
-  margin-top: 12px;
-}
-.cms-login > a {
-  margin: 20px 0 -8px;
+  place-items: center;
 }
 @media (max-width: 600px) {
   .cms-acciones button {

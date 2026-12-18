@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
-    "dev": "vite",
+    "build": "node ../portal/scripts/preparar-imagenes.mjs --panel && vite build",
+    "dev": "node ../portal/scripts/preparar-imagenes.mjs --panel && vite",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests"

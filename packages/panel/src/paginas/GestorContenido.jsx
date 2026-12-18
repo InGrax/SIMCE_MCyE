@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import './gestor.css';
 import './editores.css';
 import './bandejas.css';
@@ -18,13 +18,13 @@ import {
 } from './estadoContenido.js';
 import { SolicitudesPanel } from './SolicitudesPanel.jsx';
 import { InicioPanel } from './InicioPanel.jsx';
-import { MarcaPanel, PanelMarco } from './PanelMarco.jsx';
+import { PanelMarco } from './PanelMarco.jsx';
 import { OperacionesPanel } from './operacion/OperacionesPanel.jsx';
 import { operacionLocal } from '../local/operacion.js';
 import { sincronizarOperacionLocal } from '../servicios/operacion.js';
 import { UsuariosPanel } from './UsuariosPanel.jsx';
 import { AuditoriaPanel } from './AuditoriaPanel.jsx';
-import { RecuperarAcceso, RestablecerAcceso } from './RecuperarAcceso.jsx';
+import { Acceso, CambioClave, RecuperarAcceso, RestablecerAcceso } from './AccesoPanel.jsx';
 
 const nombres = {
   area: 'Áreas',
@@ -73,112 +73,6 @@ const etiquetas = {
 };
 const listas = ['licenciaturas', 'especies', 'actividades'];
 const imagenTipos = ['area', 'practica', 'actividad', 'producto', 'galeria'];
-
-function Acceso({ recibir, ejecutar, ocupado, estado, recuperar }) {
-  return (
-    <main className="cms-acceso">
-      <section className="cms-login">
-        <MarcaPanel />
-        <h1>Acceso al panel</h1>
-        <p>Ingresa con tu cuenta del CEA para administrar el módulo.</p>
-        {estado}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const datos = new FormData(e.currentTarget);
-            ejecutar(async () =>
-              recibir(
-                await consultarApi('/auth/login', {
-                  metodo: 'POST',
-                  datos: Object.fromEntries(datos),
-                }),
-              ),
-            );
-          }}
-        >
-          <label>
-            Correo
-            <input name="correo" type="email" autoComplete="username" required maxLength={160} />
-          </label>
-          <label>
-            Contraseña
-            <input
-              name="clave"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={200}
-            />
-          </label>
-          <button disabled={ocupado}>
-            Iniciar sesión <ArrowRight size={18} aria-hidden="true" />
-          </button>
-        </form>
-        <button type="button" className="secundario" disabled={ocupado} onClick={recuperar}>
-          Olvidé mi contraseña
-        </button>
-        <a href="/">
-          <ArrowLeft size={16} aria-hidden="true" /> Volver al portal público
-        </a>
-      </section>
-    </main>
-  );
-}
-
-function CambioClave({ recibir, ejecutar, ocupado, volver, estado }) {
-  return (
-    <main className="cms-acceso">
-      <section className="cms-login">
-        <MarcaPanel />
-        <h1>Cambia tu contraseña inicial</h1>
-        <p>Elige una contraseña personal de al menos 10 caracteres.</p>
-        {estado}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            ejecutar(async () =>
-              recibir(
-                await consultarApi('/auth/clave', {
-                  metodo: 'POST',
-                  datos: Object.fromEntries(new FormData(e.currentTarget)),
-                }),
-              ),
-            );
-          }}
-        >
-          <label>
-            Contraseña inicial
-            <input
-              type="password"
-              name="anterior"
-              autoComplete="current-password"
-              required
-              maxLength={200}
-            />
-          </label>
-          <label>
-            Nueva contraseña
-            <input
-              type="password"
-              name="nueva"
-              autoComplete="new-password"
-              minLength={10}
-              maxLength={200}
-              required
-            />
-          </label>
-          <button disabled={ocupado}>Actualizar contraseña</button>
-        </form>
-        <button type="button" className="secundario" disabled={ocupado} onClick={volver}>
-          Volver al inicio de sesión
-        </button>
-        <a href="/">
-          <ArrowLeft size={16} aria-hidden="true" /> Volver al portal público
-        </a>
-      </section>
-    </main>
-  );
-}
 
 function SubirImagen({ alSubir, ejecutar, ocupado }) {
   const [archivo, cambiarArchivo] = useState(null);
@@ -737,8 +631,10 @@ export function GestorContenido() {
     );
   if (sesion === undefined)
     return (
-      <main className="cms-acceso">
-        <p role="status">Comprobando sesión…</p>
+      <main className="cms-sesion">
+        <p role="status" className="cms-cargando">
+          Comprobando sesión…
+        </p>
       </main>
     );
   if (!sesion)
