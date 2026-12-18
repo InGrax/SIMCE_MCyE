@@ -4,6 +4,7 @@ import './gestor.css';
 import './editores.css';
 import './bandejas.css';
 import { rolesOperativos } from '@simce/dominio';
+import { useVistaPrevia } from './useVistaPrevia.js';
 import { consultarApi, establecerSesion, renovarSesion } from '../servicios/sesion.js';
 import { Prototipo } from './Prototipo.jsx';
 import { EditorTaller } from './EditorTaller.jsx';
@@ -330,7 +331,13 @@ export function GestorContenido() {
   const [ocupado, cambiarOcupado] = useState(false);
   const [confirmar, confirmarRevision] = useState(false);
   const [confirmando, mostrarConfirmacion] = useState(false);
-  const [previa, cambiarPrevia] = useState('');
+  const {
+    datos: previa,
+    actualizar: previsualizar,
+    reiniciar: cerrarPrevia,
+    cargando: generando,
+    error: errorPrevia,
+  } = useVistaPrevia();
   const [vista, cambiarVista] = useState(null);
   const [espacio, cambiarEspacio] = useState('ficha');
   const [tallerParticipantes, cambiarTallerParticipantes] = useState('');
@@ -387,7 +394,7 @@ export function GestorContenido() {
       cambiarTipo('area');
       cambiarDatos({});
       cambiarOrden(0);
-      cambiarPrevia('');
+      cerrarPrevia();
       cambiarVista(null);
       cambiarEspacio('ficha');
       cerrarConfirmacion();
@@ -511,7 +518,7 @@ export function GestorContenido() {
   function mostrarEspacio(destino) {
     if (destino === espacio && !previa) return;
     cambiarEspacio(destino);
-    cambiarPrevia('');
+    cerrarPrevia();
     cerrarConfirmacion();
     cambiarError('');
     cambiarMensaje('');
@@ -526,7 +533,7 @@ export function GestorContenido() {
     cambiarOrden(item?.orden ?? 0);
     cerrarConfirmacion();
     editado.current = false;
-    cambiarPrevia('');
+    cerrarPrevia();
     cambiarError('');
     cambiarMensaje('');
     return true;
@@ -681,6 +688,7 @@ export function GestorContenido() {
       editado.current = false;
     }
     if (destino === 'participantes') cambiarTallerParticipantes(taller);
+    cerrarPrevia();
     cambiarVista(destino);
     cambiarError('');
     cambiarMensaje('');
@@ -800,7 +808,6 @@ export function GestorContenido() {
           usuario={sesion.usuario}
           modoLocal={sesion.local}
           administra={publica}
-          avisar={cambiarMensaje}
           {...{ ejecutar, ocupado }}
         />
       ) : ['solicitudes', 'participantes'].includes(vistaActual) ? (
@@ -976,7 +983,9 @@ export function GestorContenido() {
                 )}
                 {!previa && (
                   <form
+                    onChange={generando || errorPrevia ? () => cerrarPrevia() : undefined}
                     onSubmit={(e) => {
+                      cerrarPrevia();
                       e.preventDefault();
                       if (e.nativeEvent.submitter === botonPublicar.current && puedePublicar) {
                         mostrarConfirmacion(true);
@@ -1214,20 +1223,22 @@ export function GestorContenido() {
                             Guardar borrador
                           </button>
                         )}
+                        {errorPrevia && (
+                          <p role="alert" className="cms-error">
+                            {errorPrevia}
+                          </p>
+                        )}
                         <button
                           type="button"
                           className="secundario"
                           disabled={ocupado}
-                          onClick={() =>
-                            ejecutar(async () => {
-                              const html = await consultarApi('/cms/vista-previa', {
-                                metodo: 'POST',
-                                datos: { id: entrada?.id, tipo, datos, orden: Number(orden) },
-                              });
-                              cerrarConfirmacion();
-                              cambiarPrevia(html);
-                            })
-                          }
+                          aria-busy={generando}
+                          aria-disabled={generando || ocupado}
+                          onClick={() => {
+                            if (generando) return;
+                            cerrarConfirmacion();
+                            previsualizar({ id: entrada?.id, tipo, datos, orden: Number(orden) });
+                          }}
                         >
                           Vista previa
                         </button>
@@ -1295,7 +1306,7 @@ export function GestorContenido() {
                 {previa && (
                   <section className="cms-previa">
                     <h3>Vista previa · sin publicar</h3>
-                    <button type="button" className="secundario" onClick={() => cambiarPrevia('')}>
+                    <button type="button" className="secundario" onClick={() => cerrarPrevia()}>
                       Cerrar vista previa
                     </button>
                     <iframe

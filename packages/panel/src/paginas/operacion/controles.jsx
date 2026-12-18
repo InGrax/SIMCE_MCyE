@@ -41,18 +41,29 @@ export function Motivo({ titulo = 'Motivo', nombre = 'motivo', requerido = true 
   );
 }
 
-export function FormularioOperacion({ accion, ocupado, boton, children, limpiar = false }) {
+export function FormularioOperacion({
+  accion,
+  ocupado,
+  boton,
+  children,
+  limpiar = false,
+  cargando,
+}) {
   return (
     <form
       className="cms-form-gestion"
+      aria-busy={cargando}
       onSubmit={async (e) => {
         e.preventDefault();
+        if (cargando) return;
         const form = e.currentTarget;
         if ((await accion(Object.fromEntries(new FormData(form)))) && limpiar) form.reset();
       }}
     >
       {children}
-      <button disabled={ocupado}>{boton}</button>
+      <button aria-disabled={cargando || ocupado} disabled={ocupado}>
+        {boton}
+      </button>
     </form>
   );
 }

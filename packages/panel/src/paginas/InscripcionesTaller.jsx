@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { consultarApi } from '../servicios/sesion.js';
+import { BotonDescarga } from './BotonDescarga.jsx';
 
 const estados = {
   programado: 'Programado',
@@ -54,15 +55,9 @@ export function OperacionTaller({
             ['csv', 'CSV · hoja de cálculo'],
             ['pdf', 'PDF · para imprimir'],
           ].map(([formato, etiqueta]) => (
-            <button
-              type="button"
-              className="secundario"
-              key={formato}
-              disabled={bloqueado}
-              onClick={() => ejecutar(() => descargar(formato))}
-            >
+            <BotonDescarga key={formato} disabled={bloqueado} descargar={() => descargar(formato)}>
               {etiqueta}
-            </button>
+            </BotonDescarga>
           ))}
         </div>
       </div>

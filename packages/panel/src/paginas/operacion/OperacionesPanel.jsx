@@ -3,6 +3,7 @@ import { operacionLocal } from '../../local/operacion.js';
 import { sincronizarOperacionLocal } from '../../servicios/operacion.js';
 import { consultarApi } from '../../servicios/sesion.js';
 import { CatalogoOperativo } from '../CatalogoOperativo.jsx';
+import { BotonDescarga } from '../BotonDescarga.jsx';
 import { CatalogoDescargado, ComprobarEtiqueta } from './CatalogoDescargado.jsx';
 import { Conflictos } from './Conflictos.jsx';
 import { Bascula } from './Bascula.jsx';
@@ -34,7 +35,6 @@ export function OperacionesPanel({
   administra,
   ocupado: ocupadoGestor,
   ejecutar,
-  avisar,
 }) {
   const [seccion, cambiarSeccion] = useState('remisiones');
   const [modelo, cambiarModelo] = useState(null);
@@ -46,7 +46,7 @@ export function OperacionesPanel({
   const [error, cambiarError] = useState('');
   const [mensaje, cambiarMensaje] = useState('');
   const accionActiva = useRef(false);
-  const syncActiva = useRef(false);
+  const syncActiva = useRef(null);
 
   function abrirSeccion(id) {
     cambiarSeccion(id);
@@ -59,25 +59,32 @@ export function OperacionesPanel({
     cambiarPreparado((await operacionLocal.accesoLocal())?.id === usuario.id);
   }, [usuario]);
 
-  const sincronizar = useCallback(async () => {
-    if (modoLocal || !navigator.onLine || syncActiva.current) return;
-    syncActiva.current = true;
-    cambiarSincronizando(true);
-    try {
-      await sincronizarOperacionLocal(operacionLocal, usuario);
-      cambiarFalla(null);
-    } catch (e) {
-      cambiarFalla(e);
-    } finally {
-      try {
-        await refrescar();
-      } catch (e) {
-        cambiarError(e.message);
-      }
-      syncActiva.current = false;
-      cambiarSincronizando(false);
-    }
-  }, [modoLocal, usuario, refrescar]);
+  const sincronizar = useCallback(
+    async (trasCambio = false) => {
+      // Un cambio guardado durante una descarga necesita una lectura posterior.
+      if (trasCambio && syncActiva.current) await syncActiva.current;
+      if (modoLocal || !navigator.onLine || syncActiva.current) return syncActiva.current;
+      syncActiva.current = (async () => {
+        cambiarSincronizando(true);
+        try {
+          await sincronizarOperacionLocal(operacionLocal, usuario);
+          cambiarFalla(null);
+        } catch (e) {
+          cambiarFalla(e);
+        } finally {
+          try {
+            await refrescar();
+          } catch (e) {
+            cambiarError(e.message);
+          }
+          syncActiva.current = null;
+          cambiarSincronizando(false);
+        }
+      })();
+      return syncActiva.current;
+    },
+    [modoLocal, usuario, refrescar],
+  );
 
   useEffect(() => {
     refrescar().catch((e) => cambiarError(e.message));
@@ -128,22 +135,26 @@ export function OperacionesPanel({
       );
       await refrescar();
       if (tipo !== 'AGREGAR_RENGLON') cambiarMensaje('Cambio guardado en este dispositivo.');
-      sincronizar();
+      sincronizar(true);
       return resultado;
     }, alError);
   }
-  function descargar(uuid, folio) {
-    return intentar(async () => {
-      const local = await operacionLocal.obtenerPdf(usuario, uuid);
-      if (local)
-        return descargarBlob(new Blob([local.bytes], { type: 'application/pdf' }), `${folio}.pdf`);
-      if (!conectado)
-        throw new Error('Este PDF se puede descargar cuando se recupere la conexión.');
-      const archivo = await consultarApi(`/operacion/documentos/${uuid}/pdf`);
-      await operacionLocal.guardarPdf(usuario, uuid, new Uint8Array(await archivo.arrayBuffer()));
-      descargarBlob(archivo, `${folio}.pdf`);
-    });
+  async function descargar(uuid, folio) {
+    const local = await operacionLocal.obtenerPdf(usuario, uuid);
+    if (local)
+      return descargarBlob(new Blob([local.bytes], { type: 'application/pdf' }), `${folio}.pdf`);
+    if (!conectado) throw new Error('Este PDF se puede descargar cuando se recupere la conexión.');
+    const archivo = await consultarApi(`/operacion/documentos/${uuid}/pdf`);
+    await operacionLocal.guardarPdf(usuario, uuid, new Uint8Array(await archivo.arrayBuffer()));
+    descargarBlob(archivo, `${folio}.pdf`);
   }
+  const reconciliar = useCallback(
+    async (datos) => {
+      await operacionLocal.reconciliar(usuario, datos);
+      await refrescar();
+    },
+    [usuario, refrescar],
+  );
   const vista = modelo?.vista;
   const cola = modelo?.cola ?? [];
   const pendientes = cola.filter((r) => r.estado === 'PENDIENTE');
@@ -175,7 +186,7 @@ export function OperacionesPanel({
               type="button"
               className="secundario"
               disabled={sincronizando || modoLocal || !enLinea}
-              onClick={sincronizar}
+              onClick={() => sincronizar()}
             >
               {sincronizando ? 'Sincronizando…' : 'Sincronizar'}
             </button>
@@ -228,7 +239,7 @@ export function OperacionesPanel({
               onClick={() =>
                 intentar(async () => {
                   await operacionLocal.reiniciarReplica(usuario);
-                  await sincronizar();
+                  await sincronizar(true);
                 })
               }
             >
@@ -282,12 +293,12 @@ export function OperacionesPanel({
           incidencias={modelo?.replica.incidenciasRespaldo ?? []}
           alRestaurar={async () => {
             await refrescar();
-            sincronizar();
+            sincronizar(true);
           }}
         />
       ) : seccion === 'reportes' ? (
         conectado && administra ? (
-          <Reportes {...{ ocupado, intentar }} />
+          <Reportes ocupado={ocupado} />
         ) : (
           <p className="cms-vacio">
             Conéctate para consultar y exportar los reportes del servidor.
@@ -296,52 +307,46 @@ export function OperacionesPanel({
       ) : seccion === 'conflictos' ? (
         <Conflictos
           {...{ cola, conectado, administra, ocupado, intentar }}
-          reconciliar={async (datos) => {
-            await operacionLocal.reconciliar(usuario, datos);
-            await refrescar();
-          }}
+          reconciliar={reconciliar}
         />
       ) : seccion === 'catalogo' && conectado && administra ? (
         <>
           <CatalogoOperativo
             administra
             avisar={(texto) => {
-              avisar(texto);
-              sincronizar();
+              cambiarMensaje(texto);
+              sincronizar(true);
             }}
             ocupado={ocupadoGestor}
             ejecutar={ejecutar}
             acciones={
-              <button
-                type="button"
-                className="secundario"
+              <BotonDescarga
                 disabled={ocupado}
-                onClick={() =>
-                  intentar(async () =>
-                    descargarBlob(
-                      await consultarApi('/productos/exportar-bascula'),
-                      'programacion-manual-bascula.csv',
-                    ),
+                descargar={async () =>
+                  descargarBlob(
+                    await consultarApi('/productos/exportar-bascula'),
+                    'programacion-manual-bascula.csv',
                   )
                 }
               >
                 Descargar lista para programar la báscula
-              </button>
+              </BotonDescarga>
             }
           />
           {vista?.catalogo && <ComprobarEtiqueta {...{ vista, ocupado, intentar }} />}
         </>
       ) : !vista?.catalogo ? (
         <p className="cms-vacio" role="status">
-          {sincronizando
+          {sincronizando || (!modelo && !error)
             ? 'Descargando catálogo y movimientos…'
             : 'Sincroniza para descargar el catálogo operativo.'}
         </p>
       ) : seccion === 'bascula' ? (
         <Bascula
-          {...{ vista, intentar, sincronizar }}
+          {...{ vista, intentar }}
+          sincronizar={() => sincronizar(true)}
           editar={conectado && administra}
-          ocupado={ocupado || sincronizando}
+          ocupado={ocupado}
           abrirCatalogo={() => abrirSeccion('catalogo')}
         />
       ) : seccion === 'catalogo' ? (

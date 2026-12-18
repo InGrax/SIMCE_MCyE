@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FileText, Plus } from 'lucide-react';
 import { agruparPartidas, faltantesRemision, hoyOperativo, totalesRenglones } from '@simce/dominio';
+import { BotonDescarga } from '../BotonDescarga.jsx';
 import { Captura } from './Captura.jsx';
 import { BandejaOperacion } from './BandejaOperacion.jsx';
 import { Campo, FormularioOperacion, kg, Motivo, mxn, opciones, Selector } from './controles.jsx';
@@ -177,23 +178,19 @@ function Detalle({ remision, vista, registrar, ocupado, administra, usuario, des
       )}
       {remision.provisionalUuid && (
         <div className="operacion-acciones">
-          <button
-            className="secundario"
-            type="button"
+          <BotonDescarga
             disabled={ocupado}
-            onClick={() => descargar(remision.provisionalUuid, remision.folioProvisional)}
+            descargar={() => descargar(remision.provisionalUuid, remision.folioProvisional)}
           >
             Descargar PDF provisional
-          </button>
+          </BotonDescarga>
           {remision.definitivoUuid && (
-            <button
-              className="secundario"
-              type="button"
+            <BotonDescarga
               disabled={ocupado}
-              onClick={() => descargar(remision.definitivoUuid, remision.folioFinal)}
+              descargar={() => descargar(remision.definitivoUuid, remision.folioFinal)}
             >
               Descargar PDF definitivo
-            </button>
+            </BotonDescarga>
           )}
         </div>
       )}

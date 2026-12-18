@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { hoyOperativo } from '@simce/dominio';
 import { consultarApi } from '../../servicios/sesion.js';
+import { BotonDescarga } from '../BotonDescarga.jsx';
+import { useConsultaPanel } from '../useConsultaPanel.js';
 import { BandejaOperacion } from './BandejaOperacion.jsx';
 import { Campo, descargarBlob, FormularioOperacion, Selector } from './controles.jsx';
 
@@ -25,34 +27,33 @@ const grupos = {
   ],
 };
 
-export function Reportes({ ocupado, intentar }) {
+const ruta = (tipo, parametros) => `/reportes/${tipo}?${new URLSearchParams(parametros)}`;
+const consultar = (tipo, filtros) => consultarApi(ruta(tipo, filtros));
+
+export function Reportes({ ocupado }) {
   const [tipo, cambiarTipo] = useState('produccion');
-  const [reporte, cambiarReporte] = useState(null);
-  const [detalleMovil, mostrarDetalle] = useState(false);
+  const {
+    datos: reporte,
+    actualizar,
+    reiniciar,
+    error,
+    cargando,
+  } = useConsultaPanel(consultar, { alMontar: false });
+  const [cerrado, cerrar] = useState(null);
   const hoy = hoyOperativo();
   const gruposReporte = grupos[tipo];
-  const ruta = (tipoReporte, parametros) =>
-    `/reportes/${tipoReporte}?${new URLSearchParams(parametros)}`;
-  function consultar(filtros) {
-    return intentar(async () => {
-      cambiarReporte(await consultarApi(ruta(tipo, filtros)));
-      mostrarDetalle(true);
-    });
-  }
-  function exportar(formato) {
-    return intentar(async () => {
-      const parametros = { hasta: reporte.hasta, formato };
-      if (reporte.desde) parametros.desde = reporte.desde;
-      if (reporte.agrupar) parametros.agrupar = reporte.agrupar;
-      const archivo = await consultarApi(ruta(reporte.tipo, parametros));
-      descargarBlob(archivo, `simce-${reporte.tipo}-${reporte.hasta}.${formato}`);
-    });
+  async function exportar(formato) {
+    const parametros = { hasta: reporte.hasta, formato };
+    if (reporte.desde) parametros.desde = reporte.desde;
+    if (reporte.agrupar) parametros.agrupar = reporte.agrupar;
+    const archivo = await consultarApi(ruta(reporte.tipo, parametros));
+    descargarBlob(archivo, `simce-${reporte.tipo}-${reporte.hasta}.${formato}`);
   }
   return (
     <BandejaOperacion
-      mostrarDetalle={detalleMovil && Boolean(reporte)}
+      mostrarDetalle={Boolean(reporte && reporte !== cerrado)}
       claveDetalle={reporte?.tipo}
-      volver={() => mostrarDetalle(false)}
+      volver={() => cerrar(reporte)}
       textoVolver="Volver a filtros"
       ocupado={ocupado}
       barra={
@@ -62,7 +63,17 @@ export function Reportes({ ocupado, intentar }) {
             Los reportes usan registros confirmados por el servidor. Sincroniza primero si tienes
             operaciones pendientes.
           </p>
-          <FormularioOperacion accion={consultar} ocupado={ocupado} boton="Consultar reporte">
+          {error && (
+            <p className="cms-error" role="alert">
+              {error}
+            </p>
+          )}
+          <FormularioOperacion
+            accion={(filtros) => actualizar(tipo, filtros)}
+            cargando={cargando}
+            ocupado={ocupado}
+            boton="Consultar reporte"
+          >
             <Selector
               titulo="Tipo de reporte"
               valores={tipos}
@@ -70,7 +81,7 @@ export function Reportes({ ocupado, intentar }) {
               value={tipo}
               onChange={(e) => {
                 cambiarTipo(e.target.value);
-                cambiarReporte(null);
+                reiniciar();
               }}
             />
             {tipo !== 'existencias' && (
@@ -112,22 +123,11 @@ export function Reportes({ ocupado, intentar }) {
               </p>
             </header>
             <div className="operacion-acciones">
-              <button
-                type="button"
-                className="secundario"
-                disabled={ocupado}
-                onClick={() => exportar('csv')}
-              >
-                Descargar reporte CSV
-              </button>
-              <button
-                type="button"
-                className="secundario"
-                disabled={ocupado}
-                onClick={() => exportar('pdf')}
-              >
-                Descargar reporte PDF
-              </button>
+              {['csv', 'pdf'].map((formato) => (
+                <BotonDescarga key={formato} disabled={ocupado} descargar={() => exportar(formato)}>
+                  Descargar reporte {formato.toUpperCase()}
+                </BotonDescarga>
+              ))}
             </div>
             {reporte.filas.length ? (
               <div
