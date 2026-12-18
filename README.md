@@ -11,7 +11,7 @@ Sistema Integral de Manejo, Control y Entrega. Incluye el prototipo de Fase 0, e
 npm ci
 npm run check
 npm run build
-npm run dev:fase1
+npm run dev
 ```
 
 El último comando abre un servidor local en `http://127.0.0.1:3080/`; el gestor se encuentra en `http://127.0.0.1:3080/panel/`. La cuenta sintética inicial se guarda en `.local/cms/acceso-inicial.json` y exige cambiar su contraseña al entrar. No se imprime la contraseña en consola. El estado, las imágenes subidas y la configuración privada permanecen en `.local/cms/`, fuera de Git. Reiniciar conserva el contenido; compilar requiere reiniciar el servidor para usar el nuevo módulo de renderizado.
@@ -50,7 +50,7 @@ npm run db:local
 
 Crea la base MySQL local, aplica migraciones y carga las semillas sin duplicarlas. Conserva el volumen `simce_mysql`. Si falta `.env`, lo crea desde `.env.example` con secretos locales aleatorios. Para aplicar solo migraciones puede usarse `scripts/crear-base-datos-local.ps1 -OmitirSemillas`.
 
-Para el desarrollo independiente de las vistas existen `dev:portal` y `dev:panel`; el panel redirige `/api` a la API local. Antes de iniciar `dev:api`, compile el portal y configure `JWT_SECRET`, `CMS_ORIGENES`, `STORAGE` y, si corresponde, `DATABASE_*`. Las variables se cargan en el entorno del proceso; para un archivo local puede usarse la opción `node --env-file=.env`. El comando `dev:fase1` lee automáticamente el `.env` de la raíz y configura el entorno local integrado. Las variables del proceso tienen prioridad; el puerto predeterminado es 3080 si no se define `PORT`. Para enviar copias de consultas, configure `CORREO_MODO=smtp` y los datos `SMTP_*`, y reinicie la instancia activa. El arranque indica si utiliza SMTP o el buzón de archivos, sin imprimir credenciales.
+Para el desarrollo independiente de las vistas existen `dev:portal` y `dev:panel`; el panel redirige `/api` a la API local. Antes de iniciar `dev:api`, compile el portal y configure `JWT_SECRET`, `CMS_ORIGENES`, `STORAGE` y, si corresponde, `DATABASE_*`. Las variables se cargan en el entorno del proceso; para un archivo local puede usarse la opción `node --env-file=.env`. El comando `npm run dev` lee automáticamente el `.env` de la raíz y configura el entorno local integrado. Las variables del proceso tienen prioridad; el puerto predeterminado es 3080 si no se define `PORT`. Para enviar copias de consultas, configure `CORREO_MODO=smtp` y los datos `SMTP_*`, y reinicie la instancia activa. El arranque indica si utiliza SMTP o el buzón de archivos, sin imprimir credenciales.
 
 ## Paquetes y configuración
 
@@ -67,7 +67,7 @@ Para el desarrollo independiente de las vistas existen `dev:portal` y `dev:panel
 
 Los talleres permiten [consultar y recibir respuestas dentro de la web](docs/fase-2/consultas-web.md). «Inscribirme al taller» reserva plaza y permite [consultar la inscripción, cancelarla o reactivarla y ver su historial](docs/fase-2/seguimiento-participantes.md). Las solicitudes de servicio social también tienen folio y conversación privada. Los accesos se guardan en el navegador y se respaldan por correo cuando SMTP está habilitado. El [panel](docs/fase-2/atencion-solicitudes.md) separa Solicitudes, Participantes, Talleres, Contenido y Bitácora; permite cancelar y reabrir solicitudes con historial desde su detalle.
 
-La Fase 2 incorpora inscripciones con consentimiento y folio, cupo concurrente, lista privada, exportación CSV/PDF y acciones con historial. El aviso y los roles fueron autorizados por el usuario. El entorno integrado, iniciado con `dev:fase1`, configura el aviso local y muestra el formulario para los talleres publicados dentro de periodo y con cupo. Consulte el [estado de Fase 2](docs/fase-2/estado.md) y la [guía de talleres](docs/fase-2/talleres-inscripciones.md).
+La Fase 2 incorpora inscripciones con consentimiento y folio, cupo concurrente, lista privada, exportación CSV/PDF y acciones con historial. El aviso y los roles fueron autorizados por el usuario. El entorno integrado, iniciado con `npm run dev`, configura el aviso local y muestra el formulario para los talleres publicados dentro de periodo y con cupo. Consulte el [estado de Fase 2](docs/fase-2/estado.md) y la [guía de talleres](docs/fase-2/talleres-inscripciones.md).
 
 La Fase 1 tiene gestor, publicación conectada al HTML público, galerías por área, recuperación de contraseña, talleres y controles locales. Conserva el diseño de Figma. El 6 de noviembre de 2026, el usuario confirma la aceptación del contenido y autoriza el [aviso de privacidad](docs/privacidad/aviso-privacidad-simce.md) y los [roles](docs/operacion/cuentas-institucionales.md). Se crea por su instrucción un administrador de pruebas local con entrega privada en `.local/cms/acceso-admin-pruebas.json`; exige cambiar la contraseña inicial. El aviso se consulta desde el pie del portal y los formularios. El 7 de noviembre, el usuario reporta la [prueba local de publicación](docs/fase-1/registro-publicacion-responsable.md) y confirma el funcionamiento en teléfono y de los correos. El despliegue queda para cuando se complete el proyecto. Consulte [docs/fase-1/estado.md](docs/fase-1/estado.md).
 

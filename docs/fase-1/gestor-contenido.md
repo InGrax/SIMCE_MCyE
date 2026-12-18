@@ -2,7 +2,7 @@
 
 ## Revisión local
 
-Con Node.js 24, instale dependencias, ejecute `npm run build` y después `npm run dev:fase1`. Abra `http://127.0.0.1:3080/panel/`. El archivo privado `.local/cms/acceso-inicial.json` contiene la cuenta sintética inicial; cambie su contraseña en el primer acceso. El portal está en la misma dirección, sin `/panel/`.
+Con Node.js 24, instale dependencias, ejecute `npm run build` y después `npm run dev`. Abra `http://127.0.0.1:3080/panel/`. El archivo privado `.local/cms/acceso-inicial.json` contiene la cuenta sintética inicial; cambie su contraseña en el primer acceso. El portal está en la misma dirección, sin `/panel/`.
 
 Los reinicios conservan `.local/cms/estado.json` y `.local/cms/medios/`. El comando no borra usuarios ni reemplaza contraseñas. El archivo de acceso inicial deja de representar la contraseña vigente cuando se cambia; puede eliminarse después de guardar la nueva contraseña en un gestor seguro. Ninguno de estos archivos se versiona.
 

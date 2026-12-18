@@ -11,7 +11,7 @@ npm run check
 npm run build
 npx playwright install chromium
 npm run check:fase1
-npm run dev:fase1
+npm run dev
 ```
 
 El portal está en `http://127.0.0.1:3080/` y el gestor en `/panel/`. Se conservan las cuentas y contraseñas que ya se hubieran modificado. No es necesario restablecer la cuenta para actualizar el código. Después de compilar, reinicie el servidor y recargue el panel para usar los nuevos recursos.
