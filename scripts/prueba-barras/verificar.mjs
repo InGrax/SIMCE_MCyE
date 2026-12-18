@@ -19,8 +19,10 @@ const datos = await mkdtemp(join(tmpdir(), 'simce-lector-'));
 let ensayo;
 let navegador;
 try {
+  await assert.rejects(iniciarEnsayo({ datos, 'perfil-ios': true }, 0), /HTTPS/);
   ensayo = await iniciarEnsayo({ datos }, 0);
   const { origen, entrada, operacion } = ensayo;
+  assert.equal((await fetch(origen + '/simce-prueba.mobileconfig')).status, 404);
   navegador = await chromium.launch();
   const pagina = await navegador.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   pagina.setDefaultTimeout(10000);
@@ -49,6 +51,7 @@ try {
   await pagina.getByLabel('Correo', { exact: true }).fill(entrada.correo);
   await pagina.getByLabel('Contraseña', { exact: true }).fill(entrada.clave);
   await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   await pagina
     .getByRole('navigation', { name: 'Navegación del panel' })
     .getByRole('button', { name: 'Operación', exact: true })

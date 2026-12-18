@@ -21,6 +21,8 @@ npm run prueba:barras
 
 El enlace de 127.0.0.1 corresponde a la computadora. En Android con reenvío USB del puerto 3091, abre `http://localhost:3091/panel/` en el teléfono. Para una red privada con HTTPS, inicia el servidor con `npm run prueba:barras -- --ip IP_DE_LA_COMPUTADORA`. El teléfono debe reconocer el certificado para esa IP. El servidor busca `panel-cert.pem` y `panel-key.pem` en `tmp/prueba-fisica-barras/.local` o en la carpeta indicada con `--datos`. Mantén los archivos de acceso y las llaves fuera de la web.
 
+La opción `--perfil-ios` es voluntaria y requiere `--ip`. Solo sirve `simce-prueba.mobileconfig` desde el mismo origen HTTPS del ensayo. Úsela únicamente en una red privada controlada, con un certificado que el dispositivo ya reconozca y un perfil autorizado. Verifique su contenido y firmante por un canal independiente antes de instalarlo. Si necesita configurar la confianza inicial, use el canal de gestión de dispositivos de la institución. El servidor de ensayo no comprueba la firma del perfil.
+
 ## Otras comprobaciones
 
 - La etiqueta inicial de nuggets de conejo lleva el código `2010101086955`. Debe agregar 0.470 kg a $185.00/kg por un importe de $86.95.

@@ -99,8 +99,20 @@ export async function iniciarEnsayo(opciones, puerto = 3091) {
       res.end(pagina);
       return;
     }
-    if (perfilIos && req.url === '/panel/' && req.socket.remoteAddress !== host) {
-      console.log(`Panel abierto desde otro dispositivo (${req.socket.remoteAddress}).`);
+    if (req.url === rutaPerfil) {
+      if (!req.socket.encrypted || !perfilIos || req.method !== 'GET') {
+        res.writeHead(404).end();
+        return;
+      }
+      res
+        .writeHead(200, {
+          'Content-Type': 'application/x-apple-aspen-config',
+          'Content-Length': perfilIos.length,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        })
+        .end(perfilIos);
+      return;
     }
     app(req, res);
   });
@@ -112,27 +124,7 @@ export async function iniciarEnsayo(opciones, puerto = 3091) {
   const origen = `${seguro ? 'https' : 'http'}://${host}:${asignado}`;
   origenes.push(origen);
   if (!seguro) origenes.push(`http://localhost:${asignado}`);
-  if (perfilIos) {
-    const descarga = crearHttp((req, res) => {
-      if (req.method !== 'GET' || req.url !== rutaPerfil) {
-        res.writeHead(404).end();
-        return;
-      }
-      res
-        .writeHead(200, {
-          'Content-Type': 'application/x-apple-aspen-config',
-          'Content-Length': perfilIos.length,
-          'Cache-Control': 'no-store',
-        })
-        .end(perfilIos);
-      if (req.socket.remoteAddress !== host) {
-        console.log(`Perfil descargado desde otro dispositivo (${req.socket.remoteAddress}).`);
-      }
-    });
-    descarga.listen(3092, host);
-    await once(descarga, 'listening');
-    console.log(`Perfil para iPhone: http://${host}:3092${rutaPerfil}`);
-  }
+  if (perfilIos) console.log(`Perfil para iPhone: ${origen}${rutaPerfil}`);
   return { servidor, operacion, archivoAcceso, origen, entrada };
 }
 
