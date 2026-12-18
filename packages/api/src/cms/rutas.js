@@ -622,6 +622,12 @@ export function crearRutasCms({
       await writeFile(join(carpetaMedios, nombre), archivo.data, { flag: 'wx' });
       try {
         await almacen.cambiar((estado) => {
+          if (estado.medios.length >= 10000 || medio.bytes > 5 * 1024 * 1024)
+            throw new ErrorApi(
+              413,
+              'LIMITE_MEDIOS',
+              'La biblioteca o la imagen supera el límite de respaldo. Contacta al administrador.',
+            );
           estado.medios.push(medio);
           auditar(estado, req.usuario, 'SUBIR_IMAGEN', id);
         });

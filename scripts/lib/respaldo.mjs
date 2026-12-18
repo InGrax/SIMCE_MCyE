@@ -2,6 +2,16 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { gzipSync, gunzipSync } from 'node:zlib';
 
 const cabecera = Buffer.from('SIMCEBK1');
+export const maximoManifiesto = 512 * 1024 * 1024;
+export const maximoArchivo = 256 * 1024 * 1024;
+function limitesRespaldo({ manifiesto = maximoManifiesto, archivo = maximoArchivo } = {}) {
+  if (![manifiesto, archivo].every((n) => Number.isSafeInteger(n) && n > 0))
+    throw new Error('Límite de respaldo inválido.');
+  return {
+    manifiesto: Math.min(manifiesto, maximoManifiesto),
+    archivo: Math.min(archivo, maximoArchivo),
+  };
+}
 export const sha256 = (valor) => createHash('sha256').update(valor).digest('hex');
 const claveValida = (clave) => {
   if (!Buffer.isBuffer(clave) || clave.length !== 32)
@@ -37,8 +47,9 @@ function validar(paquete) {
   }
   return paquete;
 }
-export function cifrarRespaldo({ sql, medios, baseOrigen, revision, versionApp }, clave) {
+export function cifrarRespaldo({ sql, medios, baseOrigen, revision, versionApp }, clave, limites) {
   claveValida(clave);
+  const maximo = limitesRespaldo(limites);
   const paquete = validar({
     formato: 'SIMCE:MYSQL:1',
     creadoEn: new Date().toISOString(),
@@ -52,15 +63,25 @@ export function cifrarRespaldo({ sql, medios, baseOrigen, revision, versionApp }
   const iv = randomBytes(12);
   const cifrador = createCipheriv('aes-256-gcm', clave, iv);
   cifrador.setAAD(cabecera);
-  const datos = gzipSync(Buffer.from(JSON.stringify(paquete)));
+  const manifiesto = JSON.stringify(paquete);
+  if (Buffer.byteLength(manifiesto) > maximo.manifiesto)
+    throw new Error(
+      'El manifiesto supera el límite de restauración. Revisa el volumen de SQL y medios.',
+    );
+  const datos = gzipSync(Buffer.from(manifiesto));
+  if (cabecera.length + iv.length + 16 + datos.length > maximo.archivo)
+    throw new Error(
+      'El archivo supera el límite de restauración. Revisa el volumen de SQL y medios.',
+    );
   const cifrado = Buffer.concat([cifrador.update(datos), cifrador.final()]);
   return Buffer.concat([cabecera, iv, cifrador.getAuthTag(), cifrado]);
 }
-export function abrirRespaldo(archivo, clave) {
+export function abrirRespaldo(archivo, clave, limites) {
   claveValida(clave);
+  const maximo = limitesRespaldo(limites);
   if (
     archivo.length < 37 ||
-    archivo.length > 256 * 1024 * 1024 ||
+    archivo.length > maximo.archivo ||
     !archivo.subarray(0, 8).equals(cabecera)
   )
     throw new Error('El archivo no es un respaldo compatible.');
@@ -76,6 +97,6 @@ export function abrirRespaldo(archivo, clave) {
     );
   }
   return validar(
-    JSON.parse(gunzipSync(datos, { maxOutputLength: 512 * 1024 * 1024 }).toString('utf8')),
+    JSON.parse(gunzipSync(datos, { maxOutputLength: maximo.manifiesto }).toString('utf8')),
   );
 }

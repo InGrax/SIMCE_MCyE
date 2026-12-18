@@ -23,6 +23,17 @@ it('conserva SQL e imágenes y oculta el contenido del archivo cifrado', () => {
   expect(archivo.includes(Buffer.from(contenido.sql))).toBe(false);
   expect(abrirRespaldo(archivo, clave)).toMatchObject(contenido);
 });
+it('solo genera copias que caben en los límites del lector, incluida la cabecera', () => {
+  const clave = randomBytes(32);
+  const contenido = datos();
+  const limites = { manifiesto: 1024, archivo: 512 };
+  const paquete = cifrarRespaldo(contenido, clave, limites);
+  expect(abrirRespaldo(paquete, clave, limites)).toMatchObject(contenido);
+  for (const reducido of [{ manifiesto: 256 }, { archivo: 96 }]) {
+    expect(() => abrirRespaldo(paquete, clave, reducido)).toThrow();
+    expect(() => cifrarRespaldo(contenido, clave, reducido)).toThrow(/límite/);
+  }
+});
 it('rechaza claves distintas y archivos alterados antes de restaurar', () => {
   const clave = randomBytes(32);
   const archivo = cifrarRespaldo(datos(), clave);

@@ -1,8 +1,14 @@
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import knex from 'knex';
 import { ejecutarClienteMysql } from './lib/mysql-cliente.mjs';
-import { cifrarRespaldo, abrirRespaldo, sha256 } from './lib/respaldo.mjs';
+import {
+  cifrarRespaldo,
+  abrirRespaldo,
+  sha256,
+  maximoManifiesto,
+  maximoArchivo,
+} from './lib/respaldo.mjs';
 import { AlmacenCmsMysql } from '../packages/api/src/cms/almacen.js';
 import { auditar } from '../packages/api/src/cms/contenido.js';
 import { marcarRestauracionOperativa } from '../packages/api/src/operacion/recuperacion.js';
@@ -36,10 +42,18 @@ export async function crearRespaldoMysql({
       'El gestor cambió durante el respaldo. Reintenta en una ventana sin ediciones.',
     );
   const medios = [];
+  if (estado.medios.length > 10000)
+    throw new Error('La biblioteca supera el límite de medios del respaldo.');
+  let bytes = Buffer.byteLength(sql);
   for (const imagen of estado.medios) {
     const nombre = imagen.ruta.replace(/^\/medios\//, '');
     if (!/^[a-f0-9-]{36}\.webp$/.test(nombre)) throw new Error('Referencia de imagen no válida.');
-    const datos = await readFile(join(carpetaMedios, nombre));
+    const ruta = join(carpetaMedios, nombre);
+    const { size } = await stat(ruta);
+    if (size > 5 * 1024 * 1024 || bytes + 4 * Math.ceil(size / 3) > maximoManifiesto)
+      throw new Error('Los medios superan el límite de restauración.');
+    const datos = await readFile(ruta);
+    bytes += 4 * Math.ceil(datos.length / 3);
     medios.push({ nombre, sha256: sha256(datos), contenido: datos.toString('base64') });
   }
   const paquete = cifrarRespaldo(
@@ -58,6 +72,8 @@ export async function restaurarPruebaMysql({
   clave,
   entorno = process.env,
 }) {
+  if ((await stat(archivo)).size > maximoArchivo)
+    throw new Error('El archivo supera el límite de restauración.');
   const paquete = abrirRespaldo(await readFile(archivo), clave);
   if (!/^[a-zA-Z0-9_]+_test$/.test(base) || base === paquete.baseOrigen)
     throw new Error('La restauración requiere una base de prueba diferente, terminada en _test.');
