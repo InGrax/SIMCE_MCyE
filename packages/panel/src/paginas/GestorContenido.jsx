@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import './gestor.css';
+import './editores.css';
+import './bandejas.css';
 import { rolesOperativos } from '@simce/dominio';
+import { useVistaPrevia } from './useVistaPrevia.js';
 import { consultarApi, establecerSesion, renovarSesion } from '../servicios/sesion.js';
 import { Prototipo } from './Prototipo.jsx';
 import { EditorTaller } from './EditorTaller.jsx';
@@ -12,14 +17,14 @@ import {
   nuevaFichaContenido,
 } from './estadoContenido.js';
 import { SolicitudesPanel } from './SolicitudesPanel.jsx';
+import { InicioPanel } from './InicioPanel.jsx';
 import { PanelMarco } from './PanelMarco.jsx';
 import { OperacionesPanel } from './operacion/OperacionesPanel.jsx';
 import { operacionLocal } from '../local/operacion.js';
 import { sincronizarOperacionLocal } from '../servicios/operacion.js';
 import { UsuariosPanel } from './UsuariosPanel.jsx';
 import { AuditoriaPanel } from './AuditoriaPanel.jsx';
-import { RecuperarAcceso, RestablecerAcceso } from './RecuperarAcceso.jsx';
-import './gestor.css';
+import { Acceso, CambioClave, RecuperarAcceso, RestablecerAcceso } from './AccesoPanel.jsx';
 
 const nombres = {
   area: 'Áreas',
@@ -68,105 +73,6 @@ const etiquetas = {
 };
 const listas = ['licenciaturas', 'especies', 'actividades'];
 const imagenTipos = ['area', 'practica', 'actividad', 'producto', 'galeria'];
-
-function Acceso({ recibir, ejecutar, ocupado, estado, recuperar }) {
-  return (
-    <main className="cms-acceso">
-      <section className="cms-login">
-        <p className="cms-marca">SIMCE · CEA</p>
-        <h1>Gestión de contenido</h1>
-        <p>Actualiza la información pública del Módulo de Carnes y Embutidos.</p>
-        {estado}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const datos = new FormData(e.currentTarget);
-            ejecutar(async () =>
-              recibir(
-                await consultarApi('/auth/login', {
-                  metodo: 'POST',
-                  datos: Object.fromEntries(datos),
-                }),
-              ),
-            );
-          }}
-        >
-          <label>
-            Correo
-            <input name="correo" type="email" autoComplete="username" required maxLength={160} />
-          </label>
-          <label>
-            Contraseña
-            <input
-              name="clave"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={200}
-            />
-          </label>
-          <button disabled={ocupado}>Iniciar sesión</button>
-        </form>
-        <button type="button" className="secundario" disabled={ocupado} onClick={recuperar}>
-          Olvidé mi contraseña
-        </button>
-        <a href="/">Volver al portal público</a>
-      </section>
-    </main>
-  );
-}
-
-function CambioClave({ recibir, ejecutar, ocupado, volver, estado }) {
-  return (
-    <main className="cms-acceso">
-      <section className="cms-login">
-        <h1>Cambia tu contraseña inicial</h1>
-        <p>Elige una contraseña personal de al menos 10 caracteres.</p>
-        {estado}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            ejecutar(async () =>
-              recibir(
-                await consultarApi('/auth/clave', {
-                  metodo: 'POST',
-                  datos: Object.fromEntries(new FormData(e.currentTarget)),
-                }),
-              ),
-            );
-          }}
-        >
-          <label>
-            Contraseña inicial
-            <input
-              type="password"
-              name="anterior"
-              autoComplete="current-password"
-              required
-              maxLength={200}
-            />
-          </label>
-          <label>
-            Nueva contraseña
-            <input
-              type="password"
-              name="nueva"
-              autoComplete="new-password"
-              minLength={10}
-              maxLength={200}
-              required
-            />
-          </label>
-          <button disabled={ocupado}>Actualizar contraseña</button>
-        </form>
-        <button type="button" className="secundario" disabled={ocupado} onClick={volver}>
-          Volver al inicio de sesión
-        </button>
-        <a href="/">Volver al portal público</a>
-      </section>
-    </main>
-  );
-}
 
 function SubirImagen({ alSubir, ejecutar, ocupado }) {
   const [archivo, cambiarArchivo] = useState(null);
@@ -320,10 +226,16 @@ export function GestorContenido() {
   const [ocupado, cambiarOcupado] = useState(false);
   const [confirmar, confirmarRevision] = useState(false);
   const [confirmando, mostrarConfirmacion] = useState(false);
-  const [previa, cambiarPrevia] = useState('');
+  const {
+    datos: previa,
+    actualizar: previsualizar,
+    reiniciar: cerrarPrevia,
+    cargando: generando,
+    error: errorPrevia,
+  } = useVistaPrevia();
   const [vista, cambiarVista] = useState(null);
   const [espacio, cambiarEspacio] = useState('ficha');
-  const [tallerParticipantes, cambiarTallerParticipantes] = useState('');
+  const [opcionesVista, cambiarOpcionesVista] = useState({});
   const bloqueo = useRef(false);
   const editado = useRef(false);
   const tituloEditor = useRef(null);
@@ -377,8 +289,9 @@ export function GestorContenido() {
       cambiarTipo('area');
       cambiarDatos({});
       cambiarOrden(0);
-      cambiarPrevia('');
+      cerrarPrevia();
       cambiarVista(null);
+      cambiarOpcionesVista({});
       cambiarEspacio('ficha');
       cerrarConfirmacion();
     }
@@ -501,7 +414,7 @@ export function GestorContenido() {
   function mostrarEspacio(destino) {
     if (destino === espacio && !previa) return;
     cambiarEspacio(destino);
-    cambiarPrevia('');
+    cerrarPrevia();
     cerrarConfirmacion();
     cambiarError('');
     cambiarMensaje('');
@@ -516,7 +429,7 @@ export function GestorContenido() {
     cambiarOrden(item?.orden ?? 0);
     cerrarConfirmacion();
     editado.current = false;
-    cambiarPrevia('');
+    cerrarPrevia();
     cambiarError('');
     cambiarMensaje('');
     return true;
@@ -631,7 +544,7 @@ export function GestorContenido() {
     sesion?.local || sesion?.usuario?.rol === 'operador'
       ? 'operacion'
       : publica
-        ? (vista ?? 'solicitudes')
+        ? (vista ?? 'inicio')
         : vista === 'talleres'
           ? 'talleres'
           : 'contenido';
@@ -660,7 +573,7 @@ export function GestorContenido() {
     sesion?.local,
     vistaActual,
   ]);
-  function navegar(destino, taller = '') {
+  function navegar(destino, opciones = {}) {
     if (destino === vistaActual) return;
     if (destino === 'talleres' && tipo !== 'taller') {
       if (!seleccionar(null, 'taller')) return;
@@ -670,7 +583,8 @@ export function GestorContenido() {
       if (!window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?')) return;
       editado.current = false;
     }
-    if (destino === 'participantes') cambiarTallerParticipantes(taller);
+    cambiarOpcionesVista(opciones);
+    cerrarPrevia();
     cambiarVista(destino);
     cambiarError('');
     cambiarMensaje('');
@@ -717,8 +631,10 @@ export function GestorContenido() {
     );
   if (sesion === undefined)
     return (
-      <main className="cms-acceso">
-        <p role="status">Comprobando sesión…</p>
+      <main className="cms-sesion">
+        <p role="status" className="cms-cargando">
+          Comprobando sesión…
+        </p>
       </main>
     );
   if (!sesion)
@@ -771,6 +687,9 @@ export function GestorContenido() {
         <Prototipo />
       </>
     );
+  const entradas = ['talleres', 'contenido'].includes(vistaActual)
+    ? contenido?.entradas.filter((e) => e.tipo === tipo).sort((a, b) => a.orden - b.orden)
+    : undefined;
   return (
     <PanelMarco
       usuario={sesion.usuario}
@@ -781,13 +700,15 @@ export function GestorContenido() {
       cerrarSesion={cerrarSesion}
     >
       {estado}
-      {vistaActual === 'operacion' ? (
+      {vistaActual === 'inicio' ? (
+        <InicioPanel navegar={navegar} />
+      ) : vistaActual === 'operacion' ? (
         <OperacionesPanel
           key={sesion.usuario.id}
+          inicial={opcionesVista}
           usuario={sesion.usuario}
           modoLocal={sesion.local}
           administra={publica}
-          avisar={cambiarMensaje}
           {...{ ejecutar, ocupado }}
         />
       ) : ['solicitudes', 'participantes'].includes(vistaActual) ? (
@@ -796,12 +717,12 @@ export function GestorContenido() {
           ejecutar={ejecutar}
           ocupado={ocupado}
           participantes={vistaActual === 'participantes'}
-          tallerInicial={tallerParticipantes}
+          inicial={opcionesVista}
         />
       ) : vistaActual === 'usuarios' ? (
         <UsuariosPanel ejecutar={ejecutar} ocupado={ocupado} avisar={cambiarMensaje} />
       ) : vistaActual === 'bitacora' ? (
-        <AuditoriaPanel ejecutar={ejecutar} ocupado={ocupado} />
+        <AuditoriaPanel ocupado={ocupado} />
       ) : (
         <div className="cms-columnas cms-columnas-con-barra">
           <div
@@ -832,41 +753,52 @@ export function GestorContenido() {
               </label>
             )}
             <button type="button" disabled={ocupado} onClick={() => abrirEditor(null)}>
+              <Plus size={18} aria-hidden="true" />
               {vistaActual === 'talleres' ? 'Crear taller' : 'Crear entrada'}
             </button>
           </div>
           <aside className="cms-listado">
+            <p className="cms-resultado-cantidad">
+              {entradas
+                ? `${entradas.length} ${entradas.length === 1 ? 'registro' : 'registros'}`
+                : 'Cargando entradas…'}
+            </p>
+            {entradas?.length === 0 && (
+              <p className="cms-vacio">
+                {tipo === 'taller'
+                  ? 'Aquí aparecerán los talleres que guardes.'
+                  : 'Aquí aparecerán las entradas que guardes.'}
+              </p>
+            )}
             <ul>
-              {contenido?.entradas
-                .filter((e) => e.tipo === tipo)
-                .sort((a, b) => a.orden - b.orden)
-                .map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="cms-entrada"
-                      aria-pressed={entrada?.id === item.id}
-                      disabled={ocupado}
-                      onClick={() => abrirEditor(item)}
+              {entradas?.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="cms-entrada"
+                    aria-pressed={entrada?.id === item.id}
+                    disabled={ocupado}
+                    onClick={() => abrirEditor(item)}
+                  >
+                    <strong>{item.borrador.nombre ?? item.borrador.titulo}</strong>
+                    <span
+                      className="cms-publicacion"
+                      data-publicada={Boolean(item.publicado && !item.archivadoEn)}
                     >
-                      <strong>{item.borrador.nombre ?? item.borrador.titulo}</strong>
-                      <span>
-                        {item.archivadoEn ? 'Archivado' : item.publicado ? 'Publicado' : 'Borrador'}
-                        {item.publicado &&
-                        (item.tipo === 'taller'
-                          ? hayCambiosTallerPublico(item)
-                          : hayCambiosContenidoPublico(item))
-                          ? ' · cambios pendientes'
-                          : ''}
-                      </span>
-                      <span>
-                        {item.validacion === 'referencia'
-                          ? 'Contenido de referencia por validar'
-                          : ''}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      {item.archivadoEn ? 'Archivado' : item.publicado ? 'Publicado' : 'Borrador'}
+                      {item.publicado &&
+                      (item.tipo === 'taller'
+                        ? hayCambiosTallerPublico(item)
+                        : hayCambiosContenidoPublico(item))
+                        ? ' · cambios pendientes'
+                        : ''}
+                    </span>
+                    {item.validacion === 'referencia' && (
+                      <span>Contenido de referencia por validar</span>
+                    )}
+                  </button>
+                </li>
+              ))}
             </ul>
           </aside>
           <section className="cms-editor" aria-labelledby="cms-titulo-editor">
@@ -901,7 +833,7 @@ export function GestorContenido() {
                   editado.current = false;
                   seleccionar(actual.entradas.find((e) => e.id === id) ?? null);
                 }}
-                alParticipantes={(id) => navegar('participantes', id)}
+                alParticipantes={(taller) => navegar('participantes', { taller })}
                 avisar={cambiarMensaje}
                 publicacionPendiente={publicacionPendiente}
               />
@@ -952,7 +884,9 @@ export function GestorContenido() {
                 )}
                 {!previa && (
                   <form
+                    onChange={generando || errorPrevia ? () => cerrarPrevia() : undefined}
                     onSubmit={(e) => {
+                      cerrarPrevia();
                       e.preventDefault();
                       if (e.nativeEvent.submitter === botonPublicar.current && puedePublicar) {
                         mostrarConfirmacion(true);
@@ -1190,20 +1124,22 @@ export function GestorContenido() {
                             Guardar borrador
                           </button>
                         )}
+                        {errorPrevia && (
+                          <p role="alert" className="cms-error">
+                            {errorPrevia}
+                          </p>
+                        )}
                         <button
                           type="button"
                           className="secundario"
                           disabled={ocupado}
-                          onClick={() =>
-                            ejecutar(async () => {
-                              const html = await consultarApi('/cms/vista-previa', {
-                                metodo: 'POST',
-                                datos: { id: entrada?.id, tipo, datos, orden: Number(orden) },
-                              });
-                              cerrarConfirmacion();
-                              cambiarPrevia(html);
-                            })
-                          }
+                          aria-busy={generando}
+                          aria-disabled={generando || ocupado}
+                          onClick={() => {
+                            if (generando) return;
+                            cerrarConfirmacion();
+                            previsualizar({ id: entrada?.id, tipo, datos, orden: Number(orden) });
+                          }}
                         >
                           Vista previa
                         </button>
@@ -1271,7 +1207,7 @@ export function GestorContenido() {
                 {previa && (
                   <section className="cms-previa">
                     <h3>Vista previa · sin publicar</h3>
-                    <button type="button" className="secundario" onClick={() => cambiarPrevia('')}>
+                    <button type="button" className="secundario" onClick={() => cerrarPrevia()}>
                       Cerrar vista previa
                     </button>
                     <iframe

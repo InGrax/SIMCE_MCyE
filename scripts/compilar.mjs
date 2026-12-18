@@ -5,8 +5,8 @@ const raiz = resolve(import.meta.dirname, '..');
 const vite = resolve(raiz, 'node_modules/vite/bin/vite.js');
 for (const [carpeta, args] of [
   ['packages/api', ['scripts/verificar-build.mjs']],
-  ['packages/panel', [vite, 'build']],
   ['packages/portal', ['scripts/preparar-imagenes.mjs']],
+  ['packages/panel', [vite, 'build']],
   ['packages/portal', [vite, 'build']],
   ['packages/portal', [vite, 'build', '--ssr', 'src/entry-server.jsx', '--outDir', 'dist-ssr']],
   ['packages/portal', ['scripts/prerender.mjs']],

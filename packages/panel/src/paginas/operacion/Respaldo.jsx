@@ -6,10 +6,23 @@ import {
   leerRespaldoOperacion,
   limiteRespaldo,
 } from '../../local/respaldoOperacion.js';
+import { BotonDescarga } from '../BotonDescarga.jsx';
+import { useConsultaPanel } from '../useConsultaPanel.js';
 import { descargarBlob } from './controles.jsx';
 
+async function leerArchivo(archivo, usuario) {
+  if (archivo.size > limiteRespaldo) throw new Error('El archivo supera 20 MB.');
+  return leerRespaldoOperacion(await archivo.text(), usuario);
+}
+
 export function Respaldo({ usuario, ocupado, intentar, alRestaurar, incidencias }) {
-  const [previa, cambiarPrevia] = useState(null);
+  const {
+    datos: previa,
+    actualizar,
+    error,
+    cargando,
+    reiniciar,
+  } = useConsultaPanel(leerArchivo, { alMontar: false });
   const [resultado, cambiarResultado] = useState(null);
   return (
     <section className="cms-bandeja-detalle" aria-labelledby="titulo-respaldo-local">
@@ -19,25 +32,21 @@ export function Respaldo({ usuario, ocupado, intentar, alRestaurar, incidencias 
         misma cuenta en un dispositivo con el catálogo descargado. Guarda el archivo en un lugar de
         acceso restringido.
       </p>
-      <button
-        type="button"
-        className="secundario"
+      <BotonDescarga
         disabled={ocupado}
-        onClick={() =>
-          intentar(async () => {
-            const datos = await operacionLocal.exportarRespaldo(usuario);
-            if (!datos.cola.length)
-              throw new Error('Esta cuenta no tiene operaciones pendientes o por revisar.');
-            const archivo = await crearRespaldoOperacion(usuario, datos);
-            descargarBlob(
-              new Blob([archivo], { type: 'application/json' }),
-              `simce-pendientes-${hoyOperativo()}.json`,
-            );
-          })
-        }
+        descargar={async () => {
+          const datos = await operacionLocal.exportarRespaldo(usuario);
+          if (!datos.cola.length)
+            throw new Error('Esta cuenta no tiene operaciones pendientes o por revisar.');
+          const archivo = await crearRespaldoOperacion(usuario, datos);
+          descargarBlob(
+            new Blob([archivo], { type: 'application/json' }),
+            `simce-pendientes-${hoyOperativo()}.json`,
+          );
+        }}
       >
         Exportar respaldo local
-      </button>
+      </BotonDescarga>
       <div className="cms-form-gestion">
         <label>
           Seleccionar respaldo local
@@ -48,16 +57,22 @@ export function Respaldo({ usuario, ocupado, intentar, alRestaurar, incidencias 
             onChange={(e) => {
               const archivo = e.currentTarget.files[0];
               e.currentTarget.value = '';
-              cambiarPrevia(null);
+              reiniciar();
               cambiarResultado(null);
-              if (archivo)
-                intentar(async () => {
-                  if (archivo.size > limiteRespaldo) throw new Error('El archivo supera 20 MB.');
-                  cambiarPrevia(await leerRespaldoOperacion(await archivo.text(), usuario));
-                });
+              if (archivo) actualizar(archivo, usuario);
             }}
           />
         </label>
+        {cargando && (
+          <p role="status" className="cms-cargando">
+            Leyendo respaldo…
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="cms-error">
+            {error}
+          </p>
+        )}
         {previa && (
           <div aria-label="Vista previa del respaldo">
             <p>
@@ -78,7 +93,7 @@ export function Respaldo({ usuario, ocupado, intentar, alRestaurar, incidencias 
               onClick={() =>
                 intentar(async () => {
                   cambiarResultado(await operacionLocal.restaurarRespaldo(usuario, previa));
-                  cambiarPrevia(null);
+                  reiniciar();
                   await alRestaurar();
                 })
               }

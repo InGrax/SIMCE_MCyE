@@ -5,7 +5,10 @@ import { resolve } from 'node:path';
 const origen = resolve(import.meta.dirname, '../public/figma');
 const destino = resolve(import.meta.dirname, '../public/optimizadas');
 await mkdir(destino, { recursive: true });
-for (const archivo of await readdir(origen)) {
+const archivos = process.argv.includes('--panel')
+  ? ['Image2.png', 'LogoFesc2.png']
+  : await readdir(origen);
+for (const archivo of archivos) {
   if (!/\.png$/i.test(archivo)) continue;
   const medida = /^Logo/i.test(archivo)
     ? 256

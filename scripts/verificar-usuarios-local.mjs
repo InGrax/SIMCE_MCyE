@@ -111,6 +111,7 @@ try {
   await axe(pagina, 'Usuarios móvil');
   assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await pagina.screenshot({ path: join(evidencia, 'usuarios-movil.png'), fullPage: true });
+  await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   await nav.getByRole('button', { name: 'Bitácora', exact: true }).click();
   await pagina.getByLabel('Entidad', { exact: true }).fill('usuarios');
   await pagina.getByLabel('ID del recurso', { exact: true }).fill(id);

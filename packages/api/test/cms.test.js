@@ -85,6 +85,27 @@ describe('gestión de contenido y sesiones', () => {
     ).body;
   }
 
+  it('limita el resumen a responsables y administradores sin exponer expedientes', async () => {
+    await almacen.cambiar((s) => {
+      s.intereses = [
+        { estado: 'pendiente', correo: 'privado@example.test', nombre: 'Prueba privada' },
+      ];
+    });
+    await request(app).get('/api/v1/cms/resumen').expect(401);
+    for (const rol of ['editor', 'operador'])
+      expect((await api(rol, 'get', '/cms/resumen')).status).toBe(403);
+    for (const rol of ['responsable', 'admin']) {
+      const { body, status, headers } = await api(rol, 'get', '/cms/resumen');
+      expect(status).toBe(200);
+      expect(headers['cache-control']).toBe('no-store');
+      expect(body.solicitudes.intereses).toBe(1);
+      expect(body.operacion).toBeNull();
+      expect(JSON.stringify(body)).not.toMatch(
+        /privado@example|Prueba privada|hash|correo|accesoHash/,
+      );
+    }
+  });
+
   it('no entrega borradores ni campos privados al visitante y conserva la versión publicada al editar', async () => {
     const entrada = await nuevo();
     let publico = await request(app).get('/api/v1/publico/contenido').expect(200);

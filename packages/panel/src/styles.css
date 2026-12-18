@@ -1,8 +1,45 @@
 @import 'tailwindcss';
 
+@font-face {
+  font-family: 'Figtree';
+  src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Mono';
+  src: url('@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  scrollbar-gutter: stable;
+  --p-bg: #f8f7f6;
+  --p-surface: #f3efee;
+  --p-ink: #241f21;
+  --p-muted: #574d4f;
+  --p-accent: #802821;
+  --p-accent-ink: #f8f7f6;
+  --p-action: #802821;
+  --p-action-ink: #f8f7f6;
+  --p-inv-bg: #241f21;
+  --p-inv-surface: #302b2d;
+  --p-inv-ink: #f8f7f6;
+  --p-inv-muted: #a09d9d;
+  --p-inv-accent: #f8f7f6;
+  --p-inv-accent-ink: #241f21;
+  --p-inv-action: #f8f7f6;
+  --p-inv-action-ink: #241f21;
+  --font-display: 'Figtree', system-ui, sans-serif;
+  --font-text: 'Figtree', system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.025em;
+  --display-tracking-xl: -0.035em;
+}
 body {
   margin: 0;
   min-width: 320px;
-  background: #f8fafc;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: var(--p-bg);
+  font-family: var(--font-text);
 }

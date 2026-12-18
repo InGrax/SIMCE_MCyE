@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useVistaPrevia } from './useVistaPrevia.js';
 import { consultarApi } from '../servicios/sesion.js';
 import { OperacionTaller } from './InscripcionesTaller.jsx';
 import { HistorialTaller } from './HistorialTaller.jsx';
@@ -51,7 +52,13 @@ export function EditorTaller({
   const [confirmando, pedirConfirmacion] = useState(false);
   const [revisado, confirmarRevision] = useState(false);
   const [motivoFechas, cambiarMotivoFechas] = useState('');
-  const [previa, cambiarPrevia] = useState('');
+  const {
+    datos: previa,
+    actualizar: previsualizar,
+    reiniciar: cerrarPrevia,
+    cargando: generando,
+    error: errorPrevia,
+  } = useVistaPrevia();
   const [verHistorial, mostrarHistorial] = useState(false);
   const confirmacion = useRef(null);
   const form = useRef(null);
@@ -285,7 +292,7 @@ export function EditorTaller({
       {previa ? (
         <section className="cms-previa">
           <h3>Vista previa · sin publicar</h3>
-          <button type="button" className="secundario" onClick={() => cambiarPrevia('')}>
+          <button type="button" className="secundario" onClick={() => cerrarPrevia()}>
             Cerrar vista previa
           </button>
           <iframe title="Vista previa del portal" srcDoc={previa} sandbox="allow-same-origin" />
@@ -293,7 +300,9 @@ export function EditorTaller({
       ) : (
         <form
           ref={form}
+          onChange={generando || errorPrevia ? () => cerrarPrevia() : undefined}
           onSubmit={(e) => {
+            cerrarPrevia();
             e.preventDefault();
             if (publicarBoton.current && e.nativeEvent.submitter === publicarBoton.current)
               pedirConfirmacion(true);
@@ -470,20 +479,21 @@ export function EditorTaller({
                   Guardar borrador
                 </button>
               )}
+              {errorPrevia && (
+                <p role="alert" className="cms-error">
+                  {errorPrevia}
+                </p>
+              )}
               <button
                 type="button"
                 className="secundario"
                 disabled={ocupado}
+                aria-busy={generando}
+                aria-disabled={generando || ocupado}
                 onClick={() => {
-                  if (!form.current.reportValidity()) return;
-                  ejecutar(async () =>
-                    cambiarPrevia(
-                      await consultarApi('/cms/vista-previa', {
-                        metodo: 'POST',
-                        datos: { id: entrada?.id, ...cuerpo() },
-                      }),
-                    ),
-                  );
+                  if (generando) return;
+                  if (form.current.reportValidity())
+                    previsualizar({ id: entrada?.id, ...cuerpo() });
                 }}
               >
                 Vista previa

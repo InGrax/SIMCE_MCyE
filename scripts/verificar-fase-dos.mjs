@@ -853,6 +853,7 @@ try {
     .waitFor();
   assert.equal(await pagina.locator('.formulario-inscripcion').count(), 0);
   reporte.flujo.push('Formulario ausente al retirar el aviso autorizado');
+  await panel.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   await navegacionPanel.getByRole('button', { name: 'Talleres', exact: true }).click();
   await panel.getByRole('button', { name: 'Crear taller', exact: true }).click();
   const nombreDirecto = 'Taller informativo de prueba';

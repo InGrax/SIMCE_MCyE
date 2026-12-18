@@ -1,6 +1,7 @@
 import express from 'express';
 import { crearRutasUsuarios } from './usuarios.js';
 import { consultarAuditoria } from './auditoria.js';
+import { resumenDepartamento } from './resumen.js';
 import { crearRutasCatalogo } from '../catalogo/rutas.js';
 import { crearRutasOperacion } from '../operacion/rutas.js';
 import { crearRutasTalleres } from '../talleres/rutas.js';
@@ -198,6 +199,13 @@ export function crearRutasCms({
     req.body ??= {};
     if (!['GET', 'HEAD'].includes(req.method)) return auth.origen(req, _res, next);
     next();
+  });
+  router.get('/cms/resumen', auth.permitir(responsables), async (_req, res) => {
+    const [estado, registros] = await Promise.all([
+      almacen.leer({ sinAuditoria: true }),
+      operacion?.datos(),
+    ]);
+    res.set('Cache-Control', 'no-store').json(resumenDepartamento(estado, registros));
   });
   router.get('/cms/entradas', async (_req, res) => {
     const estado = await almacen.leer();

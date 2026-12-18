@@ -24,12 +24,15 @@ Este modo de revisión utiliza archivos y una sola instancia. La configuración 
 npm run check
 npm run build
 npx playwright install chromium
+npm run test:panel
 npm run check:fase1
 npm run check:fase2
 npm run check:fase3
 npm run check:mysql-local
 npm run prototype
 ```
+
+`test:panel` usa Playwright Test en Chromium después de compilar. Recorre las siete secciones, verifica el acceso por rol, prueba los filtros y la respuesta a una solicitud, y comprueba la navegación con teclado y la accesibilidad con axe. Usa cuentas y datos temporales en un servidor local aislado. Las capturas de 320, 390, 768, 820, 1024 y 1440 px quedan en `artifacts/panel-ux/resultados/`. Para probar un solo tamaño, ejecuta `npm run test:panel -- --project=chromium-390`.
 
 `check:fase1` usa datos sintéticos aislados: verifica el acceso, cambio inicial de contraseña, borradores privados, vista previa, publicación en HTML sin JavaScript, despublicación y talleres. Ejecuta axe en portal y gestor, en escritorio y móvil, y Lighthouse móvil/4G con emulación directa de red y CPU. Exige LCP inferior a 2500 ms y cero infracciones graves o críticas de axe. Los informes y capturas se guardan en `artifacts/fase-1/`, excluido de Git. Requiere compilar antes de ejecutarlo; no altera el contenido de desarrollo.
 

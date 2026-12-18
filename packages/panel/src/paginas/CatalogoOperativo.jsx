@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { CalendarRange, History, PencilLine, RefreshCw } from 'lucide-react';
 import { centavosDesdeDecimal, formatearDinero } from '@simce/dominio';
 import { consultarApi } from '../servicios/sesion.js';
 import { BandejaOperacion } from './operacion/BandejaOperacion.jsx';
+import { useConsultaPanel } from './useConsultaPanel.js';
+import './catalogo.css';
 
 const tipos = [
   ['lineas', 'Líneas'],
@@ -166,8 +169,14 @@ export function FichaProducto({
           />
         </label>
       )}
-      {producto && <Activo activo={producto.activo} />}
-      <button disabled={ocupado}>{producto ? 'Guardar producto' : 'Registrar producto'}</button>
+      {producto ? (
+        <div className="catalogo-controles">
+          <Activo activo={producto.activo} />
+          <button disabled={ocupado}>Guardar producto</button>
+        </div>
+      ) : (
+        <button disabled={ocupado}>Registrar producto</button>
+      )}
     </form>
   );
 }
@@ -258,78 +267,104 @@ function DetalleProducto({
   ejecutar,
   guardar,
 }) {
-  const [historial, cambiarHistorial] = useState(null);
-  const [error, cambiarError] = useState('');
-  const ruta = `/productos/${producto.uuid}/precios`;
-  useEffect(() => {
-    let vigente = true;
-    consultarApi(ruta).then(
-      (lista) => {
-        if (vigente) {
-          cambiarHistorial(lista);
-          cambiarError('');
-        }
-      },
-      (e) => {
-        if (vigente) cambiarError(e.message);
-      },
-    );
-    return () => {
-      vigente = false;
-    };
-  }, [ruta, producto]);
+  const consultarHistorial = useCallback(
+    () => consultarApi(`/productos/${producto.uuid}/precios`),
+    [producto],
+  );
+  const { datos: historial, error, cargando, actualizar } = useConsultaPanel(consultarHistorial);
   return (
-    <section aria-labelledby="titulo-producto-operativo">
+    <section className="catalogo-producto" aria-labelledby="titulo-producto-operativo">
       <header className="cms-detalle-encabezado">
-        <p className="cms-detalle-folio">PLU {producto.plu}</p>
+        <p className="cms-detalle-folio">
+          <span className="cms-folio">PLU {producto.plu}</span>
+          <span className="catalogo-estado" data-activo={producto.activo}>
+            {producto.activo ? 'Activo' : 'Inactivo'}
+          </span>
+        </p>
         <h2 id="titulo-producto-operativo">{producto.nombre}</h2>
-        <p>{producto.presentacion} · Unidad kg</p>
         <p>
+          {producto.presentacion} · Unidad kg ·{' '}
           {clasificaciones.lineas.find((item) => item.uuid === producto.linea_uuid)?.nombre}
           {' · '}
           {clasificaciones.especies.find((item) => item.uuid === producto.especie_uuid)?.nombre}
         </p>
       </header>
-      <h3>Historial de precios</h3>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : historial === null ? (
-        <p role="status">Cargando historial…</p>
-      ) : historial.length === 0 ? (
-        <p>Aún no hay precios registrados.</p>
-      ) : (
-        <ul>
-          {historial.toReversed().map((precio) => (
-            <li key={precio.uuid}>
-              <strong>{dinero(precio)}</strong>
-              {' · Desde '}
-              <time dateTime={precio.vigente_desde}>{precio.vigente_desde}</time>
-              {precio.vigente_hasta && ` hasta ${precio.vigente_hasta}`}
-              {producto.precio?.uuid === precio.uuid && ' · Vigente'}
-              {precio.motivo && <p>{precio.motivo}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
       {administra && (
-        <>
-          <details className="cms-medios">
-            <summary>Editar producto</summary>
+        <div className="catalogo-edicion">
+          <section className="catalogo-ficha" aria-labelledby="titulo-editar-producto">
+            <h3 id="titulo-editar-producto">
+              <PencilLine size={18} aria-hidden="true" />
+              Editar producto
+            </h3>
             <FichaProducto
               key={producto.version}
               {...{ producto, clasificaciones, ocupado, ejecutar, guardar }}
             />
-          </details>
-          <details className="cms-medios">
-            <summary>Registrar vigencia de precio</summary>
+          </section>
+          <section
+            className="catalogo-precio"
+            aria-labelledby="titulo-vigencia"
+            aria-busy={!historial && cargando}
+          >
+            <h3 id="titulo-vigencia">
+              <CalendarRange size={18} aria-hidden="true" />
+              Registrar vigencia de precio
+            </h3>
+            <p className="catalogo-precio-actual">
+              Precio vigente
+              <strong>{producto.precio ? dinero(producto.precio) : 'Sin registrar'}</strong>
+            </p>
             <FormularioPrecio
-              {...{ fecha, ocupado, ejecutar }}
-              historial={historial ?? []}
-              guardar={(datos) => guardar(ruta, 'POST', datos)}
+              {...{ fecha, ejecutar }}
+              ocupado={ocupado || !historial || Boolean(error)}
+              historial={historial ?? (producto.precio ? [producto.precio] : [])}
+              guardar={(datos) => guardar(`/productos/${producto.uuid}/precios`, 'POST', datos)}
             />
-          </details>
-        </>
+          </section>
+        </div>
       )}
+      <section
+        className="catalogo-historial"
+        aria-labelledby="titulo-historial"
+        aria-busy={cargando}
+      >
+        <h3 id="titulo-historial">
+          <History size={18} aria-hidden="true" />
+          Historial de precios
+        </h3>
+        {error ? (
+          <>
+            <p className="cms-error" role="alert">
+              {error}
+            </p>
+            <button type="button" className="secundario" onClick={() => actualizar()}>
+              Reintentar consulta de precios
+            </button>
+          </>
+        ) : historial === null ? (
+          <p className="cms-cargando" role="status">
+            Cargando historial…
+          </p>
+        ) : historial.length === 0 ? (
+          <p>Aún no hay precios registrados.</p>
+        ) : (
+          <ul>
+            {historial.toReversed().map((precio) => (
+              <li key={precio.uuid}>
+                <strong>{dinero(precio)}</strong>
+                <span>
+                  Desde <time dateTime={precio.vigente_desde}>{precio.vigente_desde}</time>
+                  {precio.vigente_hasta && ` hasta ${precio.vigente_hasta}`}
+                </span>
+                {producto.precio?.uuid === precio.uuid && (
+                  <strong className="cms-actualizado">Vigente</strong>
+                )}
+                {precio.motivo && <p>{precio.motivo}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </section>
   );
 }
@@ -343,41 +378,31 @@ async function consultarCatalogo() {
 }
 
 export function CatalogoOperativo({ administra, ocupado, ejecutar, avisar, acciones }) {
-  const [catalogo, cambiarCatalogo] = useState(null);
-  const [error, cambiarError] = useState('');
+  const {
+    datos: catalogo,
+    error,
+    cargando,
+    actualizar,
+    cargar,
+  } = useConsultaPanel(consultarCatalogo);
   const [filtro, cambiarFiltro] = useState('');
   const [seleccion, elegir] = useState(null);
   const [herramienta, cambiarHerramienta] = useState(null);
   const [detalleMovil, mostrarDetalle] = useState(false);
-  useEffect(() => {
-    let vigente = true;
-    consultarCatalogo().then(
-      (datos) => {
-        if (vigente) cambiarCatalogo(datos);
-      },
-      (e) => {
-        if (vigente) cambiarError(e.message);
-      },
-    );
-    return () => {
-      vigente = false;
-    };
-  }, []);
-  async function actualizar() {
-    cambiarCatalogo(await consultarCatalogo());
-    cambiarError('');
-  }
-  async function guardar(ruta, metodo, datos) {
-    await consultarApi(ruta, { metodo, datos });
-    avisar('Cambios guardados en el catálogo operativo.');
-    await actualizar();
-  }
   const busqueda = filtro.trim().toLocaleLowerCase('es-MX');
-  const resultados = catalogo?.productos.filter(
-    (item) =>
-      item.plu.includes(busqueda) || item.nombre.toLocaleLowerCase('es-MX').includes(busqueda),
-  );
+  const coincide = (item) =>
+    item.plu.includes(busqueda) || item.nombre.toLocaleLowerCase('es-MX').includes(busqueda);
+  const resultados = catalogo?.productos.filter(coincide);
   const producto = resultados?.find((item) => item.uuid === seleccion) ?? resultados?.[0];
+  async function guardar(ruta, metodo, datos) {
+    const guardado = await consultarApi(ruta, { metodo, datos });
+    if (!herramienta && producto) {
+      elegir(producto.uuid);
+      if (metodo === 'PATCH' && !coincide(guardado)) cambiarFiltro('');
+    }
+    avisar('Cambios guardados en el catálogo operativo.');
+    await cargar();
+  }
   function volver() {
     cambiarHerramienta(null);
     mostrarDetalle(false);
@@ -387,15 +412,16 @@ export function CatalogoOperativo({ administra, ocupado, ejecutar, avisar, accio
     mostrarDetalle(true);
   }
   return (
-    <section aria-label="Catálogo operativo">
+    <section className="catalogo-operativo" aria-label="Catálogo operativo" aria-busy={cargando}>
       <div className="cms-bandeja-barra">
         {acciones}
         <button
           type="button"
           className="secundario"
           disabled={ocupado}
-          onClick={() => ejecutar(actualizar)}
+          onClick={() => actualizar()}
         >
+          <RefreshCw size={17} aria-hidden="true" />
           Actualizar catálogo
         </button>
       </div>
@@ -406,7 +432,7 @@ export function CatalogoOperativo({ administra, ocupado, ejecutar, avisar, accio
       )}
       {!catalogo ? (
         !error && (
-          <p className="cms-vacio" role="status">
+          <p className="cms-vacio cms-cargando" role="status">
             Cargando catálogo…
           </p>
         )
@@ -426,6 +452,7 @@ export function CatalogoOperativo({ administra, ocupado, ejecutar, avisar, accio
                 <input
                   type="search"
                   value={filtro}
+                  disabled={ocupado}
                   onChange={(e) => {
                     cambiarFiltro(e.target.value);
                     elegir(null);

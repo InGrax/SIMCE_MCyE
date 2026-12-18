@@ -46,8 +46,11 @@ jobs:
       - name: Compila API, panel y portal
         run: npm run build
 
-      - name: Instala Chromium para las verificaciones del portal
+      - name: Instala Chromium para las verificaciones del portal y del panel
         run: npx playwright install --with-deps chromium
+
+      - name: Verifica el panel en escritorio, tableta y móvil
+        run: npm run test:panel
 
       - name: Verifica publicación, accesibilidad y rendimiento de Fase 1
         run: npm run check:fase1

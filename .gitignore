@@ -45,3 +45,6 @@ Thumbs.db
 .mysql/
 .local/
 
+# Playwright
+/blob-report/
+/playwright/.auth/

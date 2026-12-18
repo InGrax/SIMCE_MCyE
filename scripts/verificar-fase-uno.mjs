@@ -212,7 +212,7 @@ try {
   await pagina.getByLabel('Contraseña inicial', { exact: true }).fill(clave);
   await pagina.getByLabel('Nueva contraseña', { exact: true }).fill(nuevaClave);
   await pagina.getByRole('button', { name: 'Actualizar contraseña' }).click();
-  await pagina.getByRole('heading', { name: 'Solicitudes', exact: true }).waitFor();
+  await pagina.getByRole('heading', { name: 'Inicio', exact: true }).waitFor();
   await pagina.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await entrar(nuevaClave);
   await pagina
@@ -480,6 +480,7 @@ try {
   );
   await axe('Gestor móvil');
   await pagina.screenshot({ path: join(artefactos, 'gestor-movil.png'), fullPage: true });
+  await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   await pagina.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await pagina.getByRole('button', { name: 'Olvidé mi contraseña', exact: true }).click();
   await pagina.getByLabel('Correo de tu cuenta', { exact: true }).fill('prueba@example.test');
@@ -500,6 +501,7 @@ try {
   await pagina.getByRole('button', { name: 'Guardar nueva contraseña', exact: true }).click();
   await pagina.getByRole('status').filter({ hasText: 'Contraseña actualizada' }).waitFor();
   await entrar(claveRestablecida);
+  await pagina.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   await pagina
     .getByRole('navigation', { name: 'Navegación del panel' })
     .getByRole('button', { name: 'Contenido', exact: true })

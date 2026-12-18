@@ -1,9 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { consultarApi } from '../servicios/sesion.js';
 import { fechaPanel } from './DetalleAtencion.jsx';
+import { useConsultaPanel } from './useConsultaPanel.js';
 
-export function AuditoriaPanel({ ejecutar, ocupado }) {
-  const [eventos, establecerEventos] = useState([]);
+async function consultarPagina(consulta = {}, pagina = 1) {
+  const parametros = new URLSearchParams(Object.entries(consulta).filter(([, valor]) => valor));
+  parametros.set('pagina', pagina);
+  parametros.set('limite', 100);
+  const eventos = await consultarApi(`/cms/auditoria?${parametros}`);
+  return { eventos, consulta, pagina };
+}
+
+export function AuditoriaPanel({ ocupado }) {
+  const { datos, error, cargando, actualizar } = useConsultaPanel(consultarPagina);
+  const { eventos, consulta, pagina } = datos ?? {};
   const [filtros, establecerFiltros] = useState({
     usuario: '',
     entidad: '',
@@ -11,28 +22,25 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
     desde: '',
     hasta: '',
   });
-  const [consulta, establecerConsulta] = useState({});
-  const [pagina, establecerPagina] = useState(1);
-  async function cargar(filtro = {}, numero = 1) {
-    const parametros = new URLSearchParams(Object.entries(filtro).filter(([, valor]) => valor));
-    parametros.set('pagina', numero);
-    parametros.set('limite', 100);
-    establecerEventos(await consultarApi(`/cms/auditoria?${parametros}`));
-    establecerConsulta(filtro);
-    establecerPagina(numero);
-  }
-  useEffect(() => {
-    ejecutar(() => cargar());
-  }, []);
   return (
-    <section className="cms-auditoria" aria-labelledby="titulo-auditoria">
+    <section className="cms-auditoria" aria-labelledby="titulo-auditoria" aria-busy={cargando}>
       <div className="cms-bandeja-barra">
         <h2 id="titulo-auditoria">Actividad registrada</h2>
+        <button
+          className="secundario cms-actualizar"
+          type="button"
+          disabled={ocupado}
+          onClick={() => actualizar(consulta, pagina)}
+          aria-label="Actualizar bitácora"
+          title="Actualizar bitácora"
+        >
+          <RefreshCw size={17} aria-hidden="true" /> <span>Actualizar bitácora</span>
+        </button>
       </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          ejecutar(() => cargar({ ...filtros }));
+          actualizar(filtros);
         }}
       >
         <fieldset
@@ -58,29 +66,47 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
             </label>
           ))}
           <button type="submit">Filtrar bitácora</button>
-          <button type="button" onClick={() => ejecutar(() => cargar(consulta, pagina))}>
-            Actualizar bitácora
-          </button>
         </fieldset>
       </form>
-      <p role="status">
-        Página {pagina} · {eventos.length} eventos
-      </p>
+      {error && (
+        <div role="alert" className="cms-error">
+          {error}
+        </div>
+      )}
+      {!datos && cargando && (
+        <p role="status" className="cms-cargando">
+          Cargando movimientos…
+        </p>
+      )}
+      {datos && (
+        <p role="status">
+          Página {pagina} · {eventos.length} eventos
+        </p>
+      )}
       <ol>
-        {eventos.map((e) => (
+        {eventos?.map((e) => (
           <li key={e.id}>
-            <time dateTime={e.momento}>{fechaPanel(e.momento)}</time>
-            <strong>{e.accion.toLowerCase().replaceAll('_', ' ')}</strong>
-            <small>
-              Entidad: {e.entidad ?? 'Registro histórico'} · Recurso: {e.recurso} · Cuenta:{' '}
-              {e.usuarioId}
-            </small>
-            {e.origen && (
-              <small>
-                Origen: {e.origen.canal}
-                {e.origen.dispositivoUuid ? ` · ${e.origen.dispositivoUuid}` : ''}
-              </small>
-            )}
+            <div>
+              <strong>{e.accion.toLowerCase().replaceAll('_', ' ')}</strong>
+              <time dateTime={e.momento}>{fechaPanel(e.momento)}</time>
+            </div>
+            <dl>
+              <dt>Entidad</dt>
+              <dd>{e.entidad ?? 'Registro histórico'}</dd>
+              <dt>Recurso</dt>
+              <dd>{e.recurso}</dd>
+              <dt>Cuenta</dt>
+              <dd>{e.usuarioId}</dd>
+              {e.origen && (
+                <>
+                  <dt>Origen</dt>
+                  <dd>
+                    {e.origen.canal}
+                    {e.origen.dispositivoUuid ? ` · ${e.origen.dispositivoUuid}` : ''}
+                  </dd>
+                </>
+              )}
+            </dl>
             {('anterior' in e || 'posterior' in e) && (
               <details>
                 <summary>Ver cambio registrado</summary>
@@ -92,23 +118,27 @@ export function AuditoriaPanel({ ejecutar, ocupado }) {
           </li>
         ))}
       </ol>
-      {!eventos.length && <p>No hay movimientos para estos filtros.</p>}
-      <div className="cms-bandeja-barra">
-        <button
-          type="button"
-          disabled={ocupado || pagina === 1}
-          onClick={() => ejecutar(() => cargar(consulta, pagina - 1))}
-        >
-          Página anterior
-        </button>
-        <button
-          type="button"
-          disabled={ocupado || eventos.length < 100}
-          onClick={() => ejecutar(() => cargar(consulta, pagina + 1))}
-        >
-          Página siguiente
-        </button>
-      </div>
+      {eventos?.length === 0 && <p>No hay movimientos para estos filtros.</p>}
+      {datos && (
+        <div className="cms-bandeja-barra">
+          <button
+            type="button"
+            className="secundario"
+            disabled={ocupado || pagina === 1}
+            onClick={() => actualizar(consulta, pagina - 1)}
+          >
+            Página anterior
+          </button>
+          <button
+            type="button"
+            className="secundario"
+            disabled={ocupado || eventos.length < 100}
+            onClick={() => actualizar(consulta, pagina + 1)}
+          >
+            Página siguiente
+          </button>
+        </div>
+      )}
     </section>
   );
 }

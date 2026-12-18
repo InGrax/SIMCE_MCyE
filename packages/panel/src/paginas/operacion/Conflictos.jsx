@@ -1,22 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { consultarApi } from '../../servicios/sesion.js';
+import { useConsultaPanel } from '../useConsultaPanel.js';
 import { BandejaOperacion } from './BandejaOperacion.jsx';
 import { FormularioOperacion, Motivo } from './controles.jsx';
 
 export function Conflictos({ cola, conectado, administra, ocupado, intentar, reconciliar }) {
-  const [servidor, cambiarServidor] = useState([]);
-  const [error, cambiarError] = useState('');
   const [seleccion, seleccionar] = useState(null);
   const [detalleMovil, mostrarDetalle] = useState(false);
-  async function cargar() {
+  const consultar = useCallback(async () => {
     const datos = await consultarApi('/operacion/conflictos');
-    cambiarServidor(datos);
-    cambiarError('');
     await reconciliar(datos);
-  }
-  useEffect(() => {
-    if (conectado) cargar().catch((e) => cambiarError(e.message));
-  }, [conectado]);
+    return datos;
+  }, [reconciliar]);
+  const { datos, actualizar, cargando, error, cargar } = useConsultaPanel(consultar, {
+    alMontar: conectado,
+  });
+  const servidor = datos ?? [];
   const incidentes = new Map(
     cola
       .filter(
@@ -56,7 +55,9 @@ export function Conflictos({ cola, conectado, administra, ocupado, intentar, rec
               className="secundario"
               type="button"
               disabled={ocupado}
-              onClick={() => intentar(cargar)}
+              aria-busy={cargando}
+              aria-disabled={cargando || ocupado}
+              onClick={() => !cargando && actualizar()}
             >
               Actualizar revisión
             </button>
@@ -98,6 +99,10 @@ export function Conflictos({ cola, conectado, administra, ocupado, intentar, rec
                 </li>
               ))}
             </ul>
+          ) : !datos && cargando ? (
+            <p className="cms-vacio cms-cargando" role="status">
+              Consultando la revisión…
+            </p>
           ) : (
             <p className="cms-vacio">Sin conflictos registrados.</p>
           )}
