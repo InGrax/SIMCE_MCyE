@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { crearEstadoInicial, actualizarEstado } from './contenido.js';
 import { renombrarAtomico } from './archivoAtomico.js';
+import { validarSesionEscritura } from './sesionEscritura.js';
 import { marcarRestauracionOperativa } from '../operacion/recuperacion.js';
 import { iniciarAuditoria, completarAuditoria, validarFiltrosAuditoria } from './auditoria.js';
 
@@ -27,6 +28,7 @@ export class AlmacenCmsArchivo {
   cambiar(funcion) {
     const operacion = this.cola.then(async () => {
       const estado = await this.leer();
+      validarSesionEscritura(estado);
       const auditoria = iniciarAuditoria(estado);
       const resultado = await funcion(estado);
       completarAuditoria(estado, auditoria);
@@ -92,6 +94,7 @@ export class AlmacenCmsMysql {
       const estado = actualizarEstado(
         typeof fila.documento === 'string' ? JSON.parse(fila.documento) : fila.documento,
       );
+      validarSesionEscritura(estado);
       const consulta = trx('auditoria_eventos').orderBy('secuencia', 'desc');
       if (!auditoriaCompleta) consulta.limit(200);
       estado.auditoria = (await consulta)

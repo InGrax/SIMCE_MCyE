@@ -4,6 +4,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { ErrorApi } from '../errores.js';
 import { auditar } from './contenido.js';
 import { contextoAuditoria } from './auditoria.js';
+import { sesionEscritura, sesionVigente } from './sesionEscritura.js';
 
 const huella = (valor) => createHash('sha256').update(valor).digest('hex');
 export const roles = ['editor', 'operador', 'responsable', 'admin'];
@@ -96,28 +97,8 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
       });
       const estado = await almacen.leer({ sinAuditoria: true });
       const usuario = estado.usuarios.find((u) => u.id === payload.sub && u.activo);
-      if (
-        !usuario ||
-        !estado.sesiones.some(
-          (s) =>
-            s.familia === payload.familia &&
-            !s.revocado &&
-            s.vence > Date.now() &&
-            Date.now() - (s.ultimaActividad ?? 0) < 8 * 3600_000,
-        )
-      )
-        throw noAutenticado();
-      const actividad =
-        estado.sesiones.find((s) => s.familia === payload.familia && !s.revocado)
-          ?.ultimaActividad ?? 0;
-      if (Date.now() - actividad > 60_000)
-        await almacen.cambiar((actual) => {
-          actual.sesiones
-            .filter((s) => s.familia === payload.familia && !s.revocado)
-            .forEach((s) => {
-              s.ultimaActividad = Date.now();
-            });
-        });
+      const sesion = usuario && sesionVigente(estado, usuario.id, payload.familia);
+      if (!sesion) throw noAutenticado();
       req.usuario = {
         id: usuario.id,
         correo: usuario.correo,
@@ -126,7 +107,15 @@ export async function crearAutenticacion({ almacen, secreto, origenes, segura = 
       };
       req.familiaSesion = payload.familia;
       if (contextoAuditoria.getStore()) contextoAuditoria.getStore().usuarioId = usuario.id;
-      next();
+      await sesionEscritura.run({ ...req.usuario, familia: payload.familia }, async () => {
+        if (Date.now() - sesion.ultimaActividad > 60_000)
+          await almacen.cambiar((actual) => {
+            const vigente = sesionVigente(actual, usuario.id, payload.familia);
+            if (!vigente) throw noAutenticado();
+            vigente.ultimaActividad = Date.now();
+          });
+        next();
+      });
     } catch {
       next(noAutenticado());
     }

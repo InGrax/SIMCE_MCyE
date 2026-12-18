@@ -162,7 +162,13 @@ describe('matriz completa de rutas locales de §3.2', () => {
     app = crearAplicacion({
       cms: {
         auth,
-        rutas: crearRutasCms({ almacen, auth, catalogo: prueba.catalogo, operacion }),
+        rutas: crearRutasCms({
+          almacen,
+          auth,
+          catalogo: prueba.catalogo,
+          operacion,
+          publicador: { publicar: async () => {} },
+        }),
         carpetaPortal: carpeta,
         carpetaPanel: carpeta,
       },
@@ -209,6 +215,52 @@ describe('matriz completa de rutas locales de §3.2', () => {
       ...extras,
     };
   }
+  it.each(['catalogo', 'publicacion', 'lote'])(
+    'respeta la revocación antes de escribir en %s',
+    async (caso) => {
+      const original = almacen.cambiar.bind(almacen);
+      const antes = await almacen.leer();
+      const entrada = antes.entradas.find((e) => e.publicado && e.tipo === 'area');
+      const operaciones = [
+        comando('responsable', 'CREAR_REMISION'),
+        comando('responsable', 'CREAR_REMISION'),
+      ];
+      let turno = 0;
+      almacen.cambiar = async (...args) => {
+        if (++turno === (caso === 'lote' ? 2 : 1))
+          await original((s) => {
+            for (const sesion of s.sesiones)
+              if (sesion.usuarioId === sesiones.responsable.usuario.id) sesion.revocado = true;
+          });
+        return original(...args);
+      };
+      try {
+        const respuesta = await (caso === 'lote'
+          ? api('responsable', 'post', '/sync/push').send({ operaciones })
+          : caso === 'catalogo'
+            ? api('responsable', 'post', '/catalogos-operativos/lineas').send({
+                nombre: 'Línea revocada',
+              })
+            : api('responsable', 'post', '/cms/entradas/' + entrada.id + '/publicar').send({
+                version: entrada.version,
+                confirmarRevision: true,
+              }));
+        const despues = await almacen.leer();
+        expect(respuesta.status).toBe(403);
+        expect(despues.entradas).toEqual(antes.entradas);
+        expect(despues.catalogoOperativo).toEqual(antes.catalogoOperativo);
+        if (caso === 'lote') {
+          expect(despues.operacion.recibos[operaciones[0].operacionUuid]).toBeDefined();
+          expect(despues.operacion.recibos[operaciones[1].operacionUuid]).toBeUndefined();
+        }
+      } finally {
+        almacen.cambiar = original;
+        await original((s) => {
+          s.sesiones = antes.sesiones;
+        });
+      }
+    },
+  );
   it.each(matriz)(
     '%s: rechaza cada rol prohibido antes de cualquier efecto',
     async (_nombre, permitidos, rutas) => {
