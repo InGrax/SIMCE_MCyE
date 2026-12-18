@@ -13,6 +13,7 @@
   "scripts": {
     "build": "node scripts/compilar.mjs",
     "test": "node scripts/verificar.mjs pruebas",
+    "test:panel": "playwright test",
     "test:coverage": "node scripts/verificar.mjs cobertura",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -40,6 +41,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.64.1",
     "@vitest/coverage-v8": "5.0.5",
     "chrome-launcher": "1.2.2",
     "eslint": "10.10.0",
