@@ -25,7 +25,21 @@ El proxy escucha por defecto solo en `127.0.0.1:8080`, con `HTTP_BIND_ADDRESS` y
 
 La API espera MySQL, aplica las migraciones y regenera el HTML desde la base antes de iniciar. No se crea automáticamente una cuenta institucional.
 
-Compose configura `TRUST_PROXY_HOPS=1` porque la API solo recibe tráfico por Nginx dentro de la red privada de contenedores. Fuera de Compose, la API no confía en cabeceras de dirección reenviada. Mantenga el puerto de API privado para que los límites de intentos usen la dirección proporcionada por ese proxy controlado. Si se agrega otro proxy frontal, revise la cadena de confianza y los límites antes de exponer el entorno.
+Compose configura `TRUST_PROXY_HOPS=1` porque la API solo recibe tráfico por Nginx dentro de la red privada de contenedores. Mantenga el puerto de API privado. Nginx envía una única dirección a [Express](https://expressjs.com/en/guide/behind-proxies.html). Por defecto es la del par inmediato.
+
+### Si hay otro frontal TLS
+
+Compruebe qué dirección observa Nginx. Si es la misma para todos los clientes, compartirán las cuotas de inicio de sesión y de formularios. Antes de habilitar el acceso, limite la entrada al frontal administrado y asegúrese de que este sustituya la cabecera `X-Forwarded-For` por la IP del cliente. Si el par es una puerta de enlace compartida con tráfico sin filtrar, aísle primero el trayecto.
+
+Con el [módulo realip de Nginx](https://nginx.org/en/docs/http/ngx_http_realip_module.html) disponible, monte en el servicio `web` un archivo de solo lectura en `/etc/nginx/simce-trusted/frontal.conf`. Sustituya la IP de ejemplo por la dirección exacta verificada del frontal.
+
+```nginx
+set_real_ip_from 192.0.2.10;
+real_ip_header X-Forwarded-For;
+real_ip_recursive off;
+```
+
+Valide con `nginx -t` en el contenedor y compruebe con dos clientes de prueba que las direcciones se distinguen y que las cabeceras enviadas por el visitante se descartan. Conserve un solo salto de confianza en la API.
 
 Para crear la cuenta en PowerShell, introduzca la contraseña de forma oculta y envíela por entrada estándar:
 

@@ -15,6 +15,25 @@ import { crearServicioOperacion } from '../src/operacion/servicio.js';
 import { crearAccesoPrivado } from '../src/talleres/accesoPrivado.js';
 
 const origen = 'https://panel.example.test';
+it('distingue las direcciones normalizadas por Nginx y solo confía en el último salto', () => {
+  vi.stubEnv('TRUST_PROXY_HOPS', '1');
+  try {
+    const app = crearAplicacion();
+    function direccion(cabecera) {
+      const req = Object.create(app.request);
+      req.socket = { remoteAddress: '192.0.2.5' };
+      req.headers = { 'x-forwarded-for': cabecera };
+      return req.ip;
+    }
+    const clientes = ['192.0.2.11', '192.0.2.12'];
+    const frontal = '198.51.100.7';
+    expect(clientes.map((ip) => direccion(ip + ', ' + frontal))).toEqual([frontal, frontal]);
+    expect(clientes.map(direccion)).toEqual(clientes);
+    expect(direccion('203.0.113.8, ' + clientes[0])).toBe(clientes[0]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 const clave = randomBytes(24).toString('hex');
 let hash;
 beforeAll(async () => {
