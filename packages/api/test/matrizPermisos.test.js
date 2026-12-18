@@ -215,15 +215,21 @@ describe('matriz completa de rutas locales de §3.2', () => {
       ...extras,
     };
   }
-  it.each(['catalogo', 'publicacion', 'lote'])(
+  it.each(['catalogo', 'publicacion', 'lote', 'resolucion'])(
     'respeta la revocación antes de escribir en %s',
     async (caso) => {
       const original = almacen.cambiar.bind(almacen);
+      const rechazo = comando('responsable', 'CREAR_REMISION');
+      if (caso === 'resolucion')
+        expect((await operacion.procesar(rechazo, sesiones.responsable.usuario)).estado).toBe(
+          'RECHAZADA',
+        );
       const antes = await almacen.leer();
       const entrada = antes.entradas.find((e) => e.publicado && e.tipo === 'area');
+      const cabecera = { fecha, destinoUuid: antes.catalogoOperativo.destinos[0].uuid };
       const operaciones = [
-        comando('responsable', 'CREAR_REMISION'),
-        comando('responsable', 'CREAR_REMISION'),
+        comando('responsable', 'CREAR_REMISION', cabecera),
+        comando('responsable', 'CREAR_REMISION', cabecera),
       ];
       let turno = 0;
       almacen.cambiar = async (...args) => {
@@ -235,23 +241,36 @@ describe('matriz completa de rutas locales de §3.2', () => {
         return original(...args);
       };
       try {
-        const respuesta = await (caso === 'lote'
-          ? api('responsable', 'post', '/sync/push').send({ operaciones })
-          : caso === 'catalogo'
-            ? api('responsable', 'post', '/catalogos-operativos/lineas').send({
-                nombre: 'Línea revocada',
-              })
-            : api('responsable', 'post', '/cms/entradas/' + entrada.id + '/publicar').send({
-                version: entrada.version,
-                confirmarRevision: true,
-              }));
+        const respuesta = await (caso === 'resolucion'
+          ? api(
+              'responsable',
+              'post',
+              '/operacion/conflictos/' + rechazo.operacionUuid + '/resolver',
+            ).send({ motivo: 'Revisión del rechazo' })
+          : caso === 'lote'
+            ? api('responsable', 'post', '/sync/push').send({ operaciones })
+            : caso === 'catalogo'
+              ? api('responsable', 'post', '/catalogos-operativos/lineas').send({
+                  nombre: 'Línea revocada',
+                })
+              : api('responsable', 'post', '/cms/entradas/' + entrada.id + '/publicar').send({
+                  version: entrada.version,
+                  confirmarRevision: true,
+                }));
         const despues = await almacen.leer();
         expect(respuesta.status).toBe(403);
         expect(despues.entradas).toEqual(antes.entradas);
         expect(despues.catalogoOperativo).toEqual(antes.catalogoOperativo);
+        expect(despues.operacion.conflictos).toEqual(antes.operacion.conflictos);
+        await api('responsable', 'get', '/auth/yo').expect(401);
         if (caso === 'lote') {
-          expect(despues.operacion.recibos[operaciones[0].operacionUuid]).toBeDefined();
+          expect(despues.operacion.recibos[operaciones[0].operacionUuid].resultado.estado).toBe(
+            'APLICADA',
+          );
           expect(despues.operacion.recibos[operaciones[1].operacionUuid]).toBeUndefined();
+          const ids = despues.operacion.registros.remisiones.map((r) => r.uuid);
+          expect(ids).toContain(operaciones[0].agregadoId);
+          expect(ids).not.toContain(operaciones[1].agregadoId);
         }
       } finally {
         almacen.cambiar = original;
