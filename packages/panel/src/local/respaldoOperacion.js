@@ -1,6 +1,7 @@
 import { uuidOperativo, validarComandoOperativo } from '@simce/dominio';
 
 const version = 1;
+const limiteOperaciones = 5000;
 export const limiteRespaldo = 20 * 1024 * 1024;
 export const estadosRecuperables = ['PENDIENTE', 'RECHAZADA', 'CONFLICTO'];
 
@@ -34,6 +35,10 @@ export function mismoComando(a, b) {
 }
 
 export async function crearRespaldoOperacion(usuario, datos) {
+  if (datos.cola.length > limiteOperaciones)
+    throw new Error(
+      `El respaldo admite hasta ${limiteOperaciones} operaciones. Sincroniza parte de la cola y vuelve a intentarlo.`,
+    );
   const contenido = JSON.stringify({
     usuarioId: usuario.id,
     momento: new Date().toISOString(),
@@ -60,7 +65,11 @@ export async function leerRespaldoOperacion(archivo, usuario) {
   if (datos?.usuarioId !== usuario.id) throw new Error('El respaldo pertenece a otra cuenta.');
   if (typeof datos.momento !== 'string' || !Number.isFinite(Date.parse(datos.momento)))
     throw new Error('La fecha del respaldo no es válida.');
-  if (!Array.isArray(datos.cola) || datos.cola.length > 5000 || !Array.isArray(datos.documentos))
+  if (
+    !Array.isArray(datos.cola) ||
+    datos.cola.length > limiteOperaciones ||
+    !Array.isArray(datos.documentos)
+  )
     throw new Error('La cola del respaldo no tiene un formato válido.');
   const operaciones = new Set();
   const documentosPermitidos = new Set();

@@ -36,6 +36,15 @@ it('bloquea una vista local ya abierta al vencer las 72 horas y conserva sus pen
   }
 });
 
+it('evita exportar una cola que el importador no admite por su longitud', async () => {
+  await expect(
+    crearRespaldoOperacion(
+      { id: crypto.randomUUID() },
+      { cola: Array(5001).fill({}), documentos: [] },
+    ),
+  ).rejects.toThrow('5000');
+});
+
 it('migra IndexedDB, guarda operaciones y PDF en conjunto y aísla cuentas', async () => {
   const nombre = `simce-operacion-${crypto.randomUUID()}`;
   const anterior = new Dexie(nombre);
