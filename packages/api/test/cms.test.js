@@ -1,7 +1,8 @@
 import request from 'supertest';
 import sharp from 'sharp';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile, unlink } from 'node:fs/promises';
+import { crearPublicador } from '../src/cms/publicacion.js';
 import { resolve, join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearAplicacion } from '../src/app.js';
@@ -45,7 +46,7 @@ describe('gestión de contenido y sesiones', () => {
           s.revisionHtml = s.revisionPortal;
         });
       },
-      previsualizar: async () => '<html lang="es"><title>Vista previa</title></html>',
+      previsualizar: async (datos) => JSON.stringify(datos),
     };
     app = crearAplicacion({
       cms: {
@@ -364,6 +365,13 @@ describe('gestión de contenido y sesiones', () => {
     expect(privada.status).toBe(200);
     expect(privada.headers['cache-control']).toBe('no-store');
     expect(privada.headers['content-type']).toContain('image/webp');
+    const vista = await api('editor', 'post', '/cms/vista-previa', {
+      tipo: 'producto',
+      datos: { nombre: 'Prueba', foto: subida.body.ruta, alt: subida.body.alt },
+    });
+    expect(vista.status).toBe(200);
+    expect(vista.text).toContain('data:image/webp;base64,' + privada.body.toString('base64'));
+    await request(app).get(subida.body.ruta).expect(404);
     const producto = await api('editor', 'post', '/cms/entradas', {
       tipo: 'producto',
       datos: {
@@ -431,6 +439,32 @@ describe('gestión de contenido y sesiones', () => {
       .set('Origin', origen)
       .set('Cookie', sesion.headers['set-cookie'])
       .expect(401);
+  });
+  it('mantiene las dos referencias públicas sin leer los binarios en la vista previa', async () => {
+    const moduloSsr = join(carpeta, 'render.mjs');
+    await writeFile(
+      moduloSsr,
+      'export function render(datos){return datos.galeria.map(f=>f.foto).join(" ")}',
+    );
+    await writeFile(join(carpeta, 'plantilla.html'), '<div id="root"></div>');
+    const nombre = randomUUID() + '.webp';
+    const foto = '/medios/' + nombre;
+    const contenido = { galeria: [{ foto }, { foto }] };
+    const publicador = crearPublicador({
+      almacen,
+      carpetaPortal: carpeta,
+      moduloSsr,
+      carpetaMedios: carpeta,
+    });
+    const webp = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#546' } })
+      .webp()
+      .toBuffer();
+    await writeFile(join(carpeta, nombre), webp);
+    const html = await publicador.previsualizar(contenido);
+    expect(html.split(foto)).toHaveLength(5);
+    expect(html).not.toContain('data:image');
+    await unlink(join(carpeta, nombre));
+    expect(await publicador.previsualizar(contenido)).toBe(html);
   });
   it('permite preparar borradores incompletos pero exige sus campos al publicar y valida fechas', async () => {
     const borrador = await api('editor', 'post', '/cms/entradas', {

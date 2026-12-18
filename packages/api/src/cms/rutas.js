@@ -22,7 +22,7 @@ import {
 } from '../talleres/consultas.js';
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile, unlink, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, unlink, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ErrorApi } from '../errores.js';
 import {
@@ -175,6 +175,7 @@ export function crearRutasCms({
     verificarCorreo,
     registrarInteres,
   );
+  const publicada = (estado, ruta) => estado.entradas.some((e) => e.publicado?.foto === ruta);
   const enviarMedio = async (req, res, enPanel) => {
     if (!/^[a-f0-9-]{36}\.webp$/.test(req.params.archivo))
       throw new ErrorApi(404, 'NO_ENCONTRADO', 'Imagen no encontrada.');
@@ -182,7 +183,7 @@ export function crearRutasCms({
     const estado = await almacen.leer();
     const disponible = enPanel
       ? estado.medios.some((medio) => medio.ruta === ruta)
-      : estado.entradas.some((e) => e.publicado?.foto === ruta);
+      : publicada(estado, ruta);
     if (!disponible)
       throw new ErrorApi(
         404,
@@ -527,7 +528,7 @@ export function crearRutasCms({
     await regenerar(res);
   });
   router.post('/cms/vista-previa', async (req, res) => {
-    const estado = await almacen.leer();
+    const estado = await almacen.leer({ sinAuditoria: true });
     const datos = validarContenido(req.body.tipo, req.body.datos);
     validarAsociacionGaleria(estado, req.body.tipo, datos);
     const entrada = req.body.id
@@ -535,6 +536,15 @@ export function crearRutasCms({
       : { id: randomUUID(), tipo: req.body.tipo, orden: estado.entradas.length };
     if (req.body.id && entrada.tipo !== req.body.tipo)
       throw new ErrorApi(422, 'CONTENIDO_INVALIDO', 'El tipo no corresponde a la entrada.');
+    // Las fotos publicadas se cargan por su URL habitual. Solo esta ficha puede tener una foto privada.
+    if (datos.foto?.startsWith('/medios/') && !publicada(estado, datos.foto)) {
+      if (!estado.medios.some((m) => m.ruta === datos.foto))
+        throw new ErrorApi(404, 'NO_ENCONTRADO', 'Imagen no encontrada.');
+      const ruta = join(carpetaMedios, datos.foto.slice(8));
+      if ((await stat(ruta)).size > 5 * 1024 * 1024)
+        throw new ErrorApi(413, 'LIMITE_MEDIOS', 'La foto supera el límite de vista previa.');
+      datos.foto = 'data:image/webp;base64,' + (await readFile(ruta)).toString('base64');
+    }
     if (req.body.inscripcion !== undefined) {
       entrada.borrador = datos;
       incorporarInscripcion(estado, entrada, req.body.inscripcion, req.usuario);

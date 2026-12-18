@@ -10,17 +10,9 @@ const escapar = (texto) =>
     /[&<>"']/g,
     (letra) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[letra],
   );
-export function crearPublicador({ almacen, carpetaPortal, moduloSsr, carpetaMedios }) {
+export function crearPublicador({ almacen, carpetaPortal, moduloSsr }) {
   let cola = Promise.resolve();
-  async function html(contenido, privada = false) {
-    const datos = structuredClone(contenido);
-    if (privada) {
-      for (const lista of Object.values(datos).filter(Array.isArray))
-        for (const item of lista) {
-          if (/^\/medios\/[a-f0-9-]{36}\.webp$/.test(item.foto ?? ''))
-            item.foto = `data:image/webp;base64,${(await readFile(join(carpetaMedios, item.foto.slice(8)))).toString('base64')}`;
-        }
-    }
+  async function html(datos) {
     const { render } = await import(pathToFileURL(resolve(moduloSsr)).href);
     const plantilla = await readFile(join(carpetaPortal, 'plantilla.html'), 'utf8');
     const serializado = JSON.stringify(datos)
@@ -54,5 +46,5 @@ export function crearPublicador({ almacen, carpetaPortal, moduloSsr, carpetaMedi
     cola = trabajo.catch(() => {});
     return trabajo;
   }
-  return { publicar, previsualizar: (contenido) => html(contenido, true) };
+  return { publicar, previsualizar: html };
 }
