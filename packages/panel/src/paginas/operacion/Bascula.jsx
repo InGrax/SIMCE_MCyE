@@ -1,7 +1,7 @@
-import { useId, useState } from 'react';
-import { precioVigenteBascula } from '@simce/dominio';
+import { useId, useRef, useState } from 'react';
+import { hoyOperativo, precioVigenteBascula } from '@simce/dominio';
 import { consultarApi } from '../../servicios/sesion.js';
-import { FichaProducto } from '../CatalogoOperativo.jsx';
+import { FichaProducto, FormularioPrecio } from '../CatalogoOperativo.jsx';
 import { ComprobarEtiqueta } from './CatalogoDescargado.jsx';
 import { Campo, descargarBlob, FormularioOperacion, mxn } from './controles.jsx';
 import listaInicial from './plu-iniciales.csv?raw';
@@ -56,6 +56,21 @@ function FilaBascula({ titulo, detalle, abierta, alternar, error, children }) {
 function OpcionesProducto({ producto, precio, vista, ocupado, editar, intentar, guardar }) {
   const { catalogo, perfil } = vista;
   const especie = catalogo.especies.find((e) => e.uuid === producto.especie_uuid);
+  const hoy = hoyOperativo();
+  const historial = catalogo.precios.filter((p) => p.producto_uuid === producto.uuid);
+  const programados = historial
+    .filter((p) => p.vigente_desde > hoy)
+    .sort((a, b) => a.vigente_desde.localeCompare(b.vigente_desde));
+  const editorPrecio = useRef(null);
+  const [aviso, mostrarAviso] = useState('');
+  async function guardarPrecio(datos) {
+    await guardar(`/productos/${producto.uuid}/precios`, 'POST', datos, { cerrar: false });
+    if (editorPrecio.current) {
+      editorPrecio.current.open = false;
+      editorPrecio.current.querySelector('summary').focus();
+    }
+    mostrarAviso(datos.vigente_desde > hoy ? 'Precio programado.' : 'Precio guardado.');
+  }
   const actualizar = (datos) =>
     intentar(() =>
       guardar(`/productos/${producto.uuid}/bascula`, 'PATCH', {
@@ -66,17 +81,51 @@ function OpcionesProducto({ producto, precio, vista, ocupado, editar, intentar, 
   return (
     <>
       <p>{[especie?.nombre, producto.presentacion].filter(Boolean).join(' · ')}</p>
+      {programados.map((p) => (
+        <p key={p.uuid}>
+          Desde el{' '}
+          <time dateTime={p.vigente_desde}>{p.vigente_desde.split('-').reverse().join('/')}</time>
+          {' · '}
+          {mxn(p.precio_kg_centavos)}/kg
+        </p>
+      ))}
+      {aviso && <p role="status">{aviso}</p>}
       {editar && producto.activo && precio && producto.precio_bascula_uuid !== precio.uuid && (
-        <button
-          type="button"
-          disabled={ocupado}
-          onClick={() => actualizar({ precioUuid: precio.uuid })}
+        <>
+          <p>Verifica que la báscula tenga el precio vigente antes de confirmar.</p>
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => actualizar({ precioUuid: precio.uuid })}
+          >
+            Confirmar precio en báscula
+          </button>
+        </>
+      )}
+      {editar && (
+        <details
+          className="cms-medios"
+          ref={editorPrecio}
+          onToggle={(e) => {
+            if (e.currentTarget.open) mostrarAviso('');
+          }}
         >
-          Confirmar precio en báscula
-        </button>
+          <summary>{precio ? 'Cambiar precio por kg' : 'Registrar precio por kg'}</summary>
+          <FormularioPrecio
+            fecha={hoy}
+            historial={historial}
+            ocupado={ocupado}
+            ejecutar={intentar}
+            guardar={guardarPrecio}
+          />
+        </details>
       )}
       {producto.activo && (
-        <ComprobarEtiqueta {...{ vista, ocupado, intentar }} productoUuid={producto.uuid} />
+        <ComprobarEtiqueta
+          key={precio?.uuid}
+          {...{ vista, ocupado, intentar }}
+          productoUuid={producto.uuid}
+        />
       )}
       {editar && (
         <details className="cms-medios">
@@ -126,10 +175,10 @@ export function Bascula({ vista, ocupado, editar, intentar, sincronizar, abrirCa
   const registradosVisibles = disponibles.filter(filtrar);
   const claveUsada = (plu) =>
     disponibles.some((p) => p.plu === plu || p.plu_retirados?.split(',').includes(plu));
-  async function guardar(ruta, metodo, datos) {
+  async function guardar(ruta, metodo, datos, { cerrar = true } = {}) {
     await consultarApi(ruta, { metodo, datos });
     await sincronizar();
-    elegir((actual) => (actual === seleccion ? '' : actual));
+    if (cerrar) elegir((actual) => (actual === seleccion ? '' : actual));
   }
   function alternar(clave) {
     elegir((anterior) => (anterior === clave ? '' : clave));

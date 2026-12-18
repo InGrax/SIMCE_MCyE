@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { hoyOperativo } from '@simce/dominio';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { crearAplicacion } from '../packages/api/src/app.js';
@@ -118,7 +119,7 @@ const otroProducto = await guardar('productos', {
 await guardar('precios', {
   uuid: randomUUID(),
   producto_uuid: otroProducto.uuid,
-  precio_kg_centavos: 10000,
+  precio_kg_centavos: 9850,
   vigente_desde: '2025-01-01',
   revision_documentos: false,
 });
@@ -216,6 +217,40 @@ try {
     await pagina.getByRole('button', { name: 'Confirmar precio en báscula' }).click();
     await pagina.getByRole('button', { name: new RegExp(plu + ' · .*Confirmado') }).waitFor();
   }
+  const filaPrecio = filaBascula(/010102 · Chorizo de prueba/);
+  await filaPrecio.getByRole('button', { name: /98\.50 MXN\/kg · Confirmado/ }).click();
+  const editarPrecio = filaPrecio.getByText('Cambiar precio por kg', { exact: true });
+  const importe = filaPrecio.getByLabel('Precio por kilogramo (MXN)');
+  const vigencia = filaPrecio.getByLabel('Vigente desde');
+  const guardarPrecio = filaPrecio.getByRole('button', { name: 'Guardar precio' });
+  await editarPrecio.click();
+  assert.equal(await vigencia.inputValue(), hoyOperativo());
+  await importe.fill('100,00');
+  await guardarPrecio.click();
+  await filaPrecio.getByText('Precio guardado.', { exact: true }).waitFor();
+  await filaPrecio.getByRole('button', { name: /100\.00 MXN\/kg · Por confirmar/ }).waitFor();
+  await editarPrecio.click();
+  assert.ok((await vigencia.inputValue()) > hoyOperativo());
+  await vigencia.fill(hoyOperativo());
+  assert.equal(await guardarPrecio.isDisabled(), true);
+  await vigencia.fill('2026-01-01');
+  assert.equal(await filaPrecio.getByLabel('Motivo del precio retroactivo').isVisible(), true);
+  await vigencia.fill('2099-01-01');
+  await importe.fill('120.75');
+  await guardarPrecio.click();
+  await filaPrecio.getByText('Precio programado.', { exact: true }).waitFor();
+  await filaPrecio.getByText(/01\/01\/2099 · \$120\.75 MXN\/kg/).waitFor();
+  await filaPrecio.getByRole('button', { name: 'Confirmar precio en báscula' }).click();
+  await filaPrecio.getByRole('button', { name: /100\.00 MXN\/kg · Confirmado/ }).waitFor();
+  const precios = (await catalogo.leer()).precios;
+  assert.deepEqual(
+    precios.filter((p) => p.producto_uuid === otroProducto.uuid).map((p) => p.precio_kg_centavos),
+    [9850, 10000, 12075],
+  );
+  assert.deepEqual(
+    precios.filter((p) => p.producto_uuid === producto.uuid).map((p) => p.precio_kg_centavos),
+    [18500],
+  );
   await pagina.getByText('Sincronización', { exact: true }).click();
   await pagina.getByRole('button', { name: 'Preparar dispositivo' }).click();
   await pagina.getByText(/Dispositivo preparado para continuar/).waitFor();
@@ -223,6 +258,9 @@ try {
   await pagina.reload();
   await pagina.getByRole('heading', { name: 'Remisiones', exact: true }).waitFor();
   await pagina.getByText(/Sin conexión · 0 pendientes/).waitFor();
+  await herramienta.selectOption('bascula');
+  await filaPrecio.getByRole('button', { name: /010102 · Chorizo de prueba/ }).click();
+  assert.equal(await editarPrecio.count(), 0);
   await herramienta.selectOption('inventario');
   await pagina.getByRole('button', { name: 'Registrar lote de producción', exact: true }).click();
   await pagina.getByRole('combobox', { name: 'Producto del lote' }).selectOption(producto.uuid);

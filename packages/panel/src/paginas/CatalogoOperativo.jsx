@@ -172,6 +172,83 @@ export function FichaProducto({
   );
 }
 
+export function FormularioPrecio({ fecha, historial, ocupado, ejecutar, guardar }) {
+  const [fechaElegida, elegirFecha] = useState(null);
+  const ocupadas = new Set(historial.map((p) => p.vigente_desde));
+  let disponible = fecha;
+  while (ocupadas.has(disponible)) {
+    const dia = new Date(disponible + 'T00:00:00Z');
+    dia.setUTCDate(dia.getUTCDate() + 1);
+    disponible = dia.toISOString().slice(0, 10);
+  }
+  const inicio = fechaElegida ?? disponible;
+  const duplicada = ocupadas.has(inicio);
+  const retroactivo = inicio && inicio < fecha;
+  return (
+    <form
+      className="cms-form-gestion"
+      onSubmit={(e) =>
+        enviar(
+          e,
+          ejecutar,
+          async (datos) => {
+            await guardar({
+              precio_kg_centavos: centavosDesdeDecimal(datos.precio.replace(',', '.')),
+              vigente_desde: inicio,
+              motivo: datos.motivo,
+              revision_documentos: datos.revision === 'on',
+            });
+            elegirFecha(null);
+          },
+          true,
+        )
+      }
+    >
+      <div className="operacion-campos">
+        <label>
+          Precio por kilogramo (MXN)
+          <input
+            name="precio"
+            required
+            inputMode="decimal"
+            placeholder="0.00"
+            pattern="[0-9]{1,8}([.,][0-9]{1,2})?"
+            onChange={() => elegirFecha(inicio)}
+          />
+        </label>
+        <label>
+          Vigente desde
+          <input
+            type="date"
+            required
+            min="1000-01-01"
+            max="9999-12-31"
+            value={inicio}
+            onChange={(e) => elegirFecha(e.target.value)}
+          />
+        </label>
+      </div>
+      {duplicada ? (
+        <p role="alert">Ya hay un precio con esa fecha de inicio. Elige otra fecha.</p>
+      ) : retroactivo ? (
+        <>
+          <label>
+            Motivo del precio retroactivo
+            <textarea name="motivo" required maxLength={500} />
+          </label>
+          <label className="cms-check">
+            <input type="checkbox" name="revision" required />
+            Revisé los documentos afectados.
+          </label>
+        </>
+      ) : inicio > fecha && ocupadas.has(fecha) ? (
+        <p>Hoy ya se registró un precio. El nuevo se aplicará desde la fecha elegida.</p>
+      ) : null}
+      <button disabled={ocupado || duplicada}>Guardar precio</button>
+    </form>
+  );
+}
+
 function DetalleProducto({
   producto,
   clasificaciones,
@@ -183,9 +260,7 @@ function DetalleProducto({
 }) {
   const [historial, cambiarHistorial] = useState(null);
   const [error, cambiarError] = useState('');
-  const [inicio, cambiarInicio] = useState(fecha);
   const ruta = `/productos/${producto.uuid}/precios`;
-  const retroactivo = inicio && inicio < fecha;
   useEffect(() => {
     let vigente = true;
     consultarApi(ruta).then(
@@ -247,59 +322,11 @@ function DetalleProducto({
           </details>
           <details className="cms-medios">
             <summary>Registrar vigencia de precio</summary>
-            <form
-              className="cms-form-gestion"
-              onSubmit={(e) =>
-                enviar(
-                  e,
-                  ejecutar,
-                  async (datos) => {
-                    await guardar(ruta, 'POST', {
-                      precio_kg_centavos: centavosDesdeDecimal(datos.precio),
-                      vigente_desde: inicio,
-                      motivo: datos.motivo,
-                      revision_documentos: datos.revision === 'on',
-                    });
-                    cambiarInicio(fecha);
-                  },
-                  true,
-                )
-              }
-            >
-              <label>
-                Precio por kilogramo (MXN)
-                <input
-                  name="precio"
-                  required
-                  inputMode="decimal"
-                  pattern="[0-9]{1,8}(\.[0-9]{1,2})?"
-                />
-              </label>
-              <label>
-                Vigente desde
-                <input
-                  type="date"
-                  required
-                  min="1000-01-01"
-                  max="9999-12-31"
-                  value={inicio}
-                  onChange={(e) => cambiarInicio(e.target.value)}
-                />
-              </label>
-              {retroactivo && (
-                <>
-                  <label>
-                    Motivo del precio retroactivo
-                    <textarea name="motivo" required maxLength={500} />
-                  </label>
-                  <label className="cms-check">
-                    <input type="checkbox" name="revision" required />
-                    Revisé los documentos afectados.
-                  </label>
-                </>
-              )}
-              <button disabled={ocupado}>Guardar precio</button>
-            </form>
+            <FormularioPrecio
+              {...{ fecha, ocupado, ejecutar }}
+              historial={historial ?? []}
+              guardar={(datos) => guardar(ruta, 'POST', datos)}
+            />
           </details>
         </>
       )}
