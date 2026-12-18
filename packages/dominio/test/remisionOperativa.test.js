@@ -67,6 +67,40 @@ describe('captura y cierre operativo', () => {
       s.cambiarRemision('AGREGAR_RENGLON', { ...datos, confirmarRepeticion: true }),
     ).toThrowError(expect.objectContaining({ codigo: 'PRECIO_SIN_PROGRAMAR' }));
   });
+  it('pide revisar una lectura diferida o con reloj atrasado al cambiar de tarifa', () => {
+    const s = escenario();
+    s.precio.vigente_desde = '2026-11-01';
+    s.producto.precio_bascula_uuid = s.precio.uuid;
+    const fechaLectura = '2026-11-13T18:00:00Z';
+    const contexto = { ...s.contexto, fechaLectura };
+    const lectura = s.renglon({
+      automatico: true,
+      origen: 'ESCANEO',
+      codigo: '2010101086955',
+      versionProducto: 1,
+      versionPerfil: 'EAN13-6PLU-5IMP-v1',
+    });
+    expect(calcularRenglon(s.estado, lectura, contexto)).toMatchObject({
+      gramos: 470,
+      precioUuid: s.precio.uuid,
+    });
+    s.estado.catalogo.precios.push({
+      ...s.precio,
+      uuid: s.comando().operacionUuid,
+      vigente_desde: '2026-11-14',
+      precio_kg_centavos: 19500,
+    });
+    expect(() => calcularRenglon(s.estado, lectura, contexto)).toThrowError(
+      expect.objectContaining({ codigo: 'PRECIO_BASCULA_CAMBIO' }),
+    );
+    expect(() => calcularRenglon(s.estado, lectura, s.contexto)).toThrowError(
+      expect.objectContaining({ codigo: 'PRECIO_SIN_PROGRAMAR' }),
+    );
+    expect(calcularRenglon(s.estado, s.renglon(), contexto)).toMatchObject({
+      fuentePrecio: 'Etiqueta verificada',
+      precioUuid: s.precio.uuid,
+    });
+  });
   it('cierra, congela precios y cancela con una reversión por salida', () => {
     const s = escenario();
     s.ejecutar(s.comando('ABRIR_EXISTENCIA', s.inventario()));

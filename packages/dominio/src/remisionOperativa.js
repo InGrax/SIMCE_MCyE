@@ -156,10 +156,16 @@ export function calcularRenglon(estado, datos, contexto, anteriores = []) {
       lectura,
       hoyOperativo(new Date(contexto.fechaLectura ?? contexto.momento)),
     );
+    // Una entrega diferida y un reloj atrasado son indistinguibles en el servidor.
+    const vigente = precioVigenteBascula(
+      lectura.precios,
+      producto.uuid,
+      hoyOperativo(new Date(contexto.momento)),
+    );
     exigir(
-      precio?.uuid === confirmado.uuid,
+      precio?.uuid === confirmado.uuid && vigente?.uuid === confirmado.uuid,
       'PRECIO_BASCULA_CAMBIO',
-      'El precio programado cambió. Revisa la etiqueta.',
+      'El precio programado cambió. Revisa la etiqueta y registra la tarifa comprobada de forma manual.',
     );
   }
   const partida = anteriores.find(
