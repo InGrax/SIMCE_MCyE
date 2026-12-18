@@ -182,67 +182,80 @@ try {
   const herramienta = pagina.getByRole('combobox', { name: 'Herramienta' });
   await pagina.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   await herramienta.selectOption('bascula');
-  const filaBascula = (nombre) =>
-    pagina.getByRole('listitem').filter({ has: pagina.getByRole('button', { name: nombre }) });
+  const claves = pagina.getByRole('region', { name: 'Productos y claves propuestas' });
+  const ficha = pagina.getByRole('region', { name: 'Detalle y acciones de báscula' });
+  const filaBascula = (nombre) => claves.getByRole('button', { name: nombre });
   const hamburguesa = filaBascula(/010101 · Hamburguesa de prueba/);
-  const abrirHamburguesa = hamburguesa.getByRole('button', { name: /010101 · Hamburguesa/ });
-  await abrirHamburguesa.click();
-  assert.equal(await abrirHamburguesa.getAttribute('aria-expanded'), 'true');
-  await hamburguesa.getByText('Comprobar etiqueta', { exact: true }).click();
-  assert.equal(await hamburguesa.getByLabel('Producto programado').count(), 0);
-  const etiqueta = hamburguesa.getByLabel('Etiqueta de comprobación');
+  await hamburguesa.waitFor();
+  assert.equal(await hamburguesa.getAttribute('aria-pressed'), 'true');
+  assert.equal(await ficha.getByLabel('Producto programado').count(), 0);
+  const etiqueta = ficha.getByLabel('Etiqueta de comprobación');
+  const comprobar = ficha.getByRole('button', { name: 'Comprobar PLU' });
+  const nuevoPlu = ficha.getByLabel('Nuevo PLU');
+  const editarPrecio = ficha.getByRole('heading', { name: 'Cambiar precio por kg' });
+  const importe = ficha.getByLabel('Precio por kilogramo (MXN)');
+  const vigencia = ficha.getByLabel('Vigente desde');
+  const guardarPrecio = ficha.getByRole('button', { name: 'Guardar precio' });
+  for (const control of [
+    etiqueta,
+    comprobar,
+    nuevoPlu,
+    editarPrecio,
+    importe,
+    vigencia,
+    guardarPrecio,
+  ])
+    assert.equal(await control.isVisible(), true);
   await etiqueta.fill('2010101086955');
-  await hamburguesa.getByRole('button', { name: 'Comprobar PLU' }).click();
-  await hamburguesa.getByText(/Coincide con Hamburguesa de prueba/).waitFor();
-  await abrirHamburguesa.press('Enter');
-  assert.equal(await abrirHamburguesa.getAttribute('aria-expanded'), 'false');
-  await pagina.getByText('Claves propuestas para dar de alta', { exact: true }).click();
+  await comprobar.click();
+  await ficha.getByText(/Coincide con Hamburguesa de prueba/).waitFor();
+  await hamburguesa.press('Enter');
+  assert.equal(await hamburguesa.getAttribute('aria-pressed'), 'true');
+  assert.equal(await etiqueta.inputValue(), '2010101086955');
   const propuesta = filaBascula(/010103 · Salchicha/);
-  await propuesta.getByRole('button', { name: /010103 · Salchicha/ }).click();
-  assert.equal(await propuesta.getByLabel('Nombre del producto').inputValue(), 'Salchicha');
+  await propuesta.press('Enter');
+  assert.equal(await hamburguesa.getAttribute('aria-pressed'), 'false');
+  assert.equal(await propuesta.getAttribute('aria-pressed'), 'true');
+  assert.equal(await ficha.getByLabel('Nombre del producto').inputValue(), 'Salchicha');
   const chorizo = filaBascula(/010199 · Chorizo de prueba/);
-  await chorizo.getByRole('button', { name: /010199 · Chorizo de prueba/ }).click();
-  assert.equal(await propuesta.getByLabel('Nombre del producto').count(), 0);
-  await chorizo.getByText('Comprobar etiqueta', { exact: true }).click();
-  await chorizo.getByLabel('Etiqueta de comprobación').fill('2010101086955');
-  await chorizo.getByRole('button', { name: 'Comprobar PLU' }).click();
-  await chorizo
+  await chorizo.click();
+  assert.equal(await ficha.getByLabel('Nombre del producto').count(), 0);
+  assert.equal(await etiqueta.inputValue(), '');
+  await etiqueta.fill('2010101086955');
+  await comprobar.click();
+  await ficha
     .getByRole('alert')
     .filter({ hasText: /corresponde a otro producto/ })
     .waitFor();
-  await chorizo.getByText('Cambiar PLU', { exact: true }).click();
-  await pagina.getByLabel('Nuevo PLU').fill('010102');
-  await pagina.getByRole('button', { name: 'Guardar nuevo PLU' }).click();
-  for (const plu of ['010101', '010102']) {
-    await pagina.getByRole('button', { name: new RegExp(plu + ' · .*Por confirmar') }).click();
-    await pagina.getByRole('button', { name: 'Confirmar precio en báscula' }).click();
-    await pagina.getByRole('button', { name: new RegExp(plu + ' · .*Confirmado') }).waitFor();
-  }
+  await nuevoPlu.fill('010102');
+  await ficha.getByRole('button', { name: 'Guardar nuevo PLU' }).click();
   const filaPrecio = filaBascula(/010102 · Chorizo de prueba/);
-  await filaPrecio.getByRole('button', { name: /98\.50 MXN\/kg · Confirmado/ }).click();
-  const editarPrecio = filaPrecio.getByText('Cambiar precio por kg', { exact: true });
-  const importe = filaPrecio.getByLabel('Precio por kilogramo (MXN)');
-  const vigencia = filaPrecio.getByLabel('Vigente desde');
-  const guardarPrecio = filaPrecio.getByRole('button', { name: 'Guardar precio' });
-  await editarPrecio.click();
+  await filaPrecio.waitFor();
+  assert.equal(await filaPrecio.getAttribute('aria-pressed'), 'true');
+  const confirmar = ficha.getByRole('button', { name: 'Confirmar precio en báscula' });
+  for (const plu of ['010101', '010102']) {
+    await filaBascula(new RegExp(plu + ' · .*Por confirmar')).click();
+    await confirmar.click();
+    await filaBascula(new RegExp(plu + ' · .*Confirmado')).waitFor();
+  }
+  await filaBascula(/010102 · Chorizo de prueba.*98\.50 MXN\/kg · Confirmado/).waitFor();
   assert.equal(await vigencia.inputValue(), hoyOperativo());
   await importe.fill('100,00');
   await guardarPrecio.click();
-  await filaPrecio.getByText('Precio guardado.', { exact: true }).waitFor();
-  await filaPrecio.getByRole('button', { name: /100\.00 MXN\/kg · Por confirmar/ }).waitFor();
-  await editarPrecio.click();
+  await ficha.getByText('Precio guardado.', { exact: true }).waitFor();
+  await filaBascula(/010102 · Chorizo de prueba.*100\.00 MXN\/kg · Por confirmar/).waitFor();
   assert.ok((await vigencia.inputValue()) > hoyOperativo());
   await vigencia.fill(hoyOperativo());
   assert.equal(await guardarPrecio.isDisabled(), true);
   await vigencia.fill('2026-01-01');
-  assert.equal(await filaPrecio.getByLabel('Motivo del precio retroactivo').isVisible(), true);
+  assert.equal(await ficha.getByLabel('Motivo del precio retroactivo').isVisible(), true);
   await vigencia.fill('2099-01-01');
   await importe.fill('120.75');
   await guardarPrecio.click();
-  await filaPrecio.getByText('Precio programado.', { exact: true }).waitFor();
-  await filaPrecio.getByText(/01\/01\/2099 · \$120\.75 MXN\/kg/).waitFor();
-  await filaPrecio.getByRole('button', { name: 'Confirmar precio en báscula' }).click();
-  await filaPrecio.getByRole('button', { name: /100\.00 MXN\/kg · Confirmado/ }).waitFor();
+  await ficha.getByText('Precio programado.', { exact: true }).waitFor();
+  await ficha.getByText(/01\/01\/2099 · \$120\.75 MXN\/kg/).waitFor();
+  await confirmar.click();
+  await filaBascula(/010102 · Chorizo de prueba.*100\.00 MXN\/kg · Confirmado/).waitFor();
   const precios = (await catalogo.leer()).precios;
   assert.deepEqual(
     precios.filter((p) => p.producto_uuid === otroProducto.uuid).map((p) => p.precio_kg_centavos),
@@ -260,8 +273,10 @@ try {
   await pagina.getByRole('heading', { name: 'Remisiones', exact: true }).waitFor();
   await pagina.getByText(/Sin conexión · 0 pendientes/).waitFor();
   await herramienta.selectOption('bascula');
-  await filaPrecio.getByRole('button', { name: /010102 · Chorizo de prueba/ }).click();
+  await filaPrecio.click();
   assert.equal(await editarPrecio.count(), 0);
+  assert.equal(await nuevoPlu.count(), 0);
+  assert.equal(await etiqueta.isVisible(), true);
   await herramienta.selectOption('inventario');
   await pagina.getByRole('button', { name: 'Registrar lote de producción', exact: true }).click();
   await pagina.getByRole('combobox', { name: 'Producto del lote' }).selectOption(producto.uuid);

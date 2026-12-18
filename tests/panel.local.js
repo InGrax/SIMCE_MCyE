@@ -38,7 +38,33 @@ async function prepararDatos(estado, clave) {
       publicado: { nombre },
     }),
   );
+  talleres[1].inscripcion = { estado: 'programado', activa: false, cupo: 25 };
   estado.entradas.push(...talleres);
+  const registro = (nombre) => ({ uuid: randomUUID(), nombre, version: 1, activo: true });
+  const linea = registro('Hamburguesas');
+  const especie = registro('Conejo');
+  const producto = {
+    ...registro('Hamburguesa de prueba'),
+    plu: '010101',
+    linea_uuid: linea.uuid,
+    especie_uuid: especie.uuid,
+    presentacion: 'Estándar',
+  };
+  estado.catalogoOperativo = {
+    lineas: [linea],
+    especies: [especie],
+    destinos: [registro('Destino de prueba')],
+    productos: [producto],
+    precios: [
+      {
+        uuid: randomUUID(),
+        producto_uuid: producto.uuid,
+        precio_kg_centavos: 18500,
+        vigente_desde: '2025-01-01',
+        revision_documentos: false,
+      },
+    ],
+  };
   const datos = { aceptoAviso: true, versionAviso: 'prueba' };
   const programa = estado.entradas.find((e) => e.tipo === 'programa');
   registrarSolicitudSocial(estado, programa.id, {

@@ -1,0 +1,158 @@
+.catalogo-producto {
+  container-type: inline-size;
+}
+.cms .catalogo-ficha select {
+  padding-inline: 8px;
+}
+@media (max-width: 760px) {
+  .catalogo-operativo .cms-bandeja-registros {
+    max-height: clamp(160px, 26dvh, 250px);
+  }
+  .catalogo-operativo
+    .cms-bandeja-columnas[data-detalle='false']
+    .cms-bandeja-detalle:has(.catalogo-producto) {
+    display: block;
+    border-top: 1px solid var(--linea);
+  }
+}
+.catalogo-producto .cms-detalle-encabezado {
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+.catalogo-producto .cms-detalle-folio {
+  justify-content: start;
+}
+.catalogo-estado {
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.catalogo-estado[data-activo='true'] {
+  color: #236548;
+}
+.catalogo-producto h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.0625rem;
+}
+.catalogo-producto h3 svg {
+  color: var(--p-accent);
+}
+.catalogo-edicion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.catalogo-edicion .cms-form-gestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  gap: 12px;
+}
+.catalogo-edicion .cms-form-gestion :is(label, p) {
+  margin: 0;
+}
+.catalogo-edicion .operacion-campos {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.catalogo-controles {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.catalogo-controles .cms-check {
+  align-items: center;
+  min-height: 44px;
+}
+.catalogo-precio,
+.catalogo-edicion + .catalogo-historial {
+  border-top: 1px solid var(--linea);
+  padding-top: 18px;
+}
+.catalogo-precio-actual {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 10px 14px;
+  min-height: 74px;
+  color: var(--p-muted);
+  background: var(--p-bg);
+  border-radius: var(--radio);
+  font-size: 0.875rem;
+  margin-bottom: 12px;
+}
+.catalogo-precio-actual strong {
+  color: var(--p-ink);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+.catalogo-precio button {
+  justify-self: end;
+}
+/* Al elegir otro producto se comprueban las fechas antes de permitir guardar. */
+.catalogo-precio[aria-busy='true'] button:disabled {
+  color: white;
+  background: var(--p-action);
+  border-color: transparent;
+  cursor: progress;
+}
+.catalogo-edicion + .catalogo-historial {
+  margin-top: 18px;
+}
+.catalogo-historial ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.catalogo-historial li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  padding-block: 10px;
+}
+.catalogo-historial li + li {
+  border-top: 1px solid var(--linea);
+}
+.catalogo-historial li span,
+.catalogo-historial li p {
+  color: var(--p-muted);
+}
+.catalogo-historial li p {
+  flex-basis: 100%;
+}
+@container (min-width: 292px) {
+  .catalogo-ficha .cms-form-gestion {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalogo-ficha form > label:has(input) {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 400px) and (max-width: 559px) {
+  .catalogo-ficha form > label:has(input) {
+    grid-column: auto;
+  }
+  .catalogo-edicion .operacion-campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 560px) {
+  .catalogo-edicion {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .catalogo-precio {
+    border-top: 0;
+    padding-top: 0;
+    border-left: 1px solid var(--linea);
+    padding-left: 18px;
+  }
+}

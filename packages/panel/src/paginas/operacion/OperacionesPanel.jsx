@@ -333,7 +333,7 @@ export function OperacionesPanel({
               </BotonDescarga>
             }
           />
-          {vista?.catalogo && <ComprobarEtiqueta {...{ vista, ocupado, intentar }} />}
+          {vista?.catalogo && <ComprobarEtiqueta {...{ vista, ocupado }} />}
         </>
       ) : !vista?.catalogo ? (
         <p className="cms-vacio" role="status">
@@ -352,7 +352,7 @@ export function OperacionesPanel({
       ) : seccion === 'catalogo' ? (
         <>
           <CatalogoDescargado {...{ vista, ocupado }} />
-          <ComprobarEtiqueta {...{ vista, ocupado, intentar }} />
+          <ComprobarEtiqueta {...{ vista, ocupado }} />
         </>
       ) : seccion === 'inventario' ? (
         <Inventario {...{ vista, ocupado, administra }} registrar={registra} />
