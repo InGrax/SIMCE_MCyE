@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { operacionLocal } from '../../local/operacion.js';
 import { sincronizarOperacionLocal } from '../../servicios/operacion.js';
-import { consultarApi } from '../../servicios/sesion.js';
+import { consultarApi, vigilarSesion } from '../../servicios/sesion.js';
 import { CatalogoOperativo } from '../CatalogoOperativo.jsx';
 import { BotonDescarga } from '../BotonDescarga.jsx';
 import { CatalogoDescargado, ComprobarEtiqueta } from './CatalogoDescargado.jsx';
@@ -143,12 +143,15 @@ export function OperacionesPanel({
     }, alError);
   }
   async function descargar(uuid, folio) {
+    const comprobar = vigilarSesion();
     const local = await operacionLocal.obtenerPdf(usuario, uuid);
+    comprobar();
     if (local)
       return descargarBlob(new Blob([local.bytes], { type: 'application/pdf' }), `${folio}.pdf`);
     if (!conectado) throw new Error('Este PDF se puede descargar cuando se recupere la conexión.');
     const archivo = await consultarApi(`/operacion/documentos/${uuid}/pdf`);
     await operacionLocal.guardarPdf(usuario, uuid, new Uint8Array(await archivo.arrayBuffer()));
+    comprobar();
     descargarBlob(archivo, `${folio}.pdf`);
   }
   const reconciliar = useCallback(

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { hoyOperativo } from '@simce/dominio';
 import { operacionLocal } from '../../local/operacion.js';
+import { vigilarSesion } from '../../servicios/sesion.js';
 import {
   crearRespaldoOperacion,
   leerRespaldoOperacion,
@@ -35,10 +36,12 @@ export function Respaldo({ usuario, ocupado, intentar, alRestaurar, incidencias 
       <BotonDescarga
         disabled={ocupado}
         descargar={async () => {
+          const comprobar = vigilarSesion();
           const datos = await operacionLocal.exportarRespaldo(usuario);
           if (!datos.cola.length)
             throw new Error('Esta cuenta no tiene operaciones pendientes o por revisar.');
           const archivo = await crearRespaldoOperacion(usuario, datos);
+          comprobar();
           descargarBlob(
             new Blob([archivo], { type: 'application/json' }),
             `simce-pendientes-${hoyOperativo()}.json`,

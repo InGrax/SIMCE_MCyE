@@ -261,7 +261,7 @@ export function GestorContenido() {
   function recibir(valor) {
     const previa = ultimaSesion.current;
     ultimaSesion.current = valor;
-    establecerSesion(valor?.token, recibir);
+    establecerSesion(valor?.token, recibir, valor?.usuario.id);
     cambiarSesion(valor);
     if (valor?.local) cambiarVista('operacion');
     if (valor && !valor.local) operacionLocal.actualizarAcceso(valor.usuario).catch(() => {});

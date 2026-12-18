@@ -9,6 +9,53 @@ afterEach(() => {
   vi.unstubAllGlobals();
   establecerSesion(null, () => {});
 });
+it('cancela el reintento cuando la renovación corresponde a otra cuenta', async () => {
+  const recibir = vi.fn();
+  establecerSesion('primera', recibir, 'a');
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ token: 'segunda', usuario: { id: 'b' } }))
+    .mockResolvedValueOnce(Response.json({ id: 'b' }));
+  vi.stubGlobal('fetch', fetch);
+  await expect(consultarApi('/auth/yo')).rejects.toThrow(/sesión/);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(recibir).toHaveBeenLastCalledWith(null);
+  expect(cabecerasSesion()).toEqual({});
+});
+it('descarta una descarga pendiente si cambia la sesión mientras se lee el archivo', async () => {
+  establecerSesion('primera', vi.fn(), 'a');
+  let entregar;
+  const archivo = new Promise((ok) => {
+    entregar = ok;
+  });
+  const respuesta = new Response(null, { headers: { 'content-type': 'text/csv' } });
+  const leyendo = new Promise((ok) => {
+    respuesta.blob = () => {
+      ok();
+      return archivo;
+    };
+  });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta));
+  const pendiente = consultarApi('/talleres/prueba/inscripciones?formato=csv');
+  await leyendo;
+  establecerSesion(null);
+  establecerSesion('segunda', vi.fn(), 'b');
+  entregar(new Blob(['prueba']));
+  await expect(pendiente).rejects.toThrow(/sesión/);
+  expect(cabecerasSesion()).toEqual({ Authorization: 'Bearer segunda' });
+});
+it('reintenta una vez al renovar para la misma cuenta', async () => {
+  establecerSesion('inicial', vi.fn(), 'a');
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ token: 'renovado', usuario: { id: 'a' } }))
+    .mockResolvedValueOnce(Response.json({ id: 'a' }));
+  vi.stubGlobal('fetch', fetch);
+  expect(await consultarApi('/auth/yo')).toEqual({ id: 'a' });
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
 it('informa fallos de conexión en español y conserva la sesión para reintentar', async () => {
   establecerSesion('token-vigente', () => {});
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
