@@ -364,7 +364,17 @@ try {
     .setInputFiles({ name: copia.nombre, mimeType: 'application/json', buffer: copia.bytes });
   await pagina.getByRole('button', { name: 'Restaurar operaciones' }).click();
   await pagina.getByText(/0 recuperadas · 11 duplicadas/).waitFor();
+  // El reloj avanza solo en esta vista hasta que se recargue la página.
+  await pagina.evaluate(() => {
+    const posterior = Date.now() + 73 * 3600000;
+    Date.now = () => posterior;
+    window.dispatchEvent(new Event('focus'));
+  });
+  await pagina.getByRole('button', { name: 'Iniciar sesión' }).waitFor();
+  await pagina.getByText(/El acceso local terminó/).waitFor();
+  assert.equal(await herramienta.count(), 0);
   await pagina.reload();
+  await pagina.getByText(/Sin conexión · 11 pendientes/).waitFor();
   const listado = pagina.getByRole('region', {
     name: 'Histórico de remisiones',
     includeHidden: true,
