@@ -65,7 +65,9 @@ Para el desarrollo independiente de las vistas existen `dev:portal` y `dev:panel
 
 ## Estado
 
-Los talleres permiten [consultar y recibir respuestas dentro de la web](docs/fase-2/consultas-web.md). «Inscribirme al taller» reserva plaza y permite [consultar la inscripción, cancelarla o reactivarla y ver su historial](docs/fase-2/seguimiento-participantes.md). Las solicitudes de servicio social también tienen folio y conversación privada. Los accesos se guardan en el navegador y se respaldan por correo cuando SMTP está habilitado. El [panel](docs/fase-2/atencion-solicitudes.md) separa Solicitudes, Participantes, Talleres, Contenido y Bitácora; permite cancelar y reabrir solicitudes con historial desde su detalle.
+Las altas de consultas, inscripciones e intereses requieren [verificar el correo con un código](docs/fase-2/consultas-web.md#verificación-de-correo). En desarrollo, el modo `archivo` deja el código en `.local/cms/correos/` por defecto. En producción se necesita SMTP operativo.
+
+Los talleres permiten [consultar y recibir respuestas dentro de la web](docs/fase-2/consultas-web.md). «Inscribirme al taller» reserva plaza y permite [consultar la inscripción, cancelarla o reactivarla y ver su historial](docs/fase-2/seguimiento-participantes.md). Las solicitudes de servicio social también tienen folio y conversación privada. Los accesos se guardan en el navegador y se respaldan por correo cuando SMTP está habilitado. El [panel](docs/fase-2/atencion-solicitudes.md) separa Solicitudes, Participantes, Talleres, Contenido y Bitácora. Permite cancelar y reabrir solicitudes con historial desde su detalle.
 
 La Fase 2 incorpora inscripciones con consentimiento y folio, cupo concurrente, lista privada, exportación CSV/PDF y acciones con historial. El aviso y los roles fueron autorizados por el usuario. El entorno integrado, iniciado con `npm run dev`, configura el aviso local y muestra el formulario para los talleres publicados dentro de periodo y con cupo. Consulte el [estado de Fase 2](docs/fase-2/estado.md) y la [guía de talleres](docs/fase-2/talleres-inscripciones.md).
 

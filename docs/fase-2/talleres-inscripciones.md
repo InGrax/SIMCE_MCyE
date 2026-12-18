@@ -9,6 +9,7 @@ El gestor conserva la edición y publicación de talleres de Fase 1. La responsa
 3. Completar el contenido temático, sede, cupo y apertura/cierre en «Inscripciones del taller». Las horas se presentan en Ciudad de México y la API recibe instantes UTC. Guardar la inscripción.
 4. Revisar y publicar el contenido. Un editor prepara el contenido; solo responsable y administrador publican y administran inscripciones.
 5. Abrir el taller en el portal y seleccionar «Consultar inscripción». El formulario aparece únicamente si el taller está publicado y programado, el periodo está abierto, existe plaza y está configurado el aviso autorizado.
+6. Completar el formulario y [verificar el correo](consultas-web.md#verificación-de-correo) con el código recibido. Comprobar que se muestre el folio de inscripción.
 
 Una edición del contenido continúa siendo borrador hasta publicarla. Los cambios de configuración de inscripción se aplican al guardarlos y actualizan el portal. Para cambiar fechas se solicita motivo. Si falla la regeneración, el cambio se conserva: recargar el taller y utilizar «Regenerar portal».
 

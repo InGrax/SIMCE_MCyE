@@ -2,6 +2,8 @@
 
 ## Solicitudes e inscripciones
 
+El visitante [verifica su correo](consultas-web.md#verificación-de-correo) con un código antes de obtener un folio o recibir un aviso de duplicado. La solicitud del código no ocupa plaza.
+
 «Solicitar información» abre una conversación con folio `CT`. No reserva una plaza. Cada taller y correo normalizado admite una consulta; una segunda alta devuelve `CONSULTA_DUPLICADA` sin asignar otro folio ni enviar otra copia. El visitante puede continuar la conversación desde su acceso privado, en «Continuar esta consulta». Los mensajes y respuestas se muestran por fecha y los mensajes nuevos dejan la atención pendiente. Las consultas históricas repetidas conservan sus folios y accesos; no se borran ni se mezclan automáticamente.
 
 «Inscribirme al taller» registra al participante con folio `INS`. Requiere que el taller tenga cupo y periodo configurados, esté publicado y abierto, haya plaza y exista un aviso vigente aceptado. Los talleres informativos indican que todavía no tienen inscripción en línea. El registro por correo y taller es único, también después de cancelar: se reactiva el mismo registro.

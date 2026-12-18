@@ -6,12 +6,18 @@ El botón «Solicitar información» de cada taller abre un formulario en la pro
 
 1. Abrir un taller publicado y pulsar «Solicitar información».
 2. Completar nombre y correo y aceptar el aviso vigente. Si se añade una pregunta, admite hasta 1000 caracteres.
-3. Enviar. La confirmación informa si se guardó el acceso en este navegador y el resultado de la copia por correo. No se abre una aplicación externa.
+3. Enviar, introducir el código de ocho dígitos recibido por correo y confirmar desde el mismo formulario. La confirmación informa si se guardó el acceso en este navegador y el resultado de la copia por correo.
 4. Al regresar al sitio, ir a «Mis consultas de talleres» al inicio de Talleres y pulsar «Consultar estado» junto al folio. El apartado se muestra aunque el navegador esté vacío. Si se intenta repetir una consulta, el aviso de duplicado enlaza a este apartado.
 5. Si se borran los datos del sitio o se cambia de navegador o equipo, abrir «Consulta tu estado» desde el correo. Una consulta válida vuelve a guardarse automáticamente en ese navegador.
 6. Para dejar de mostrarla en un equipo compartido, pulsar «Quitar de este navegador». Esto no borra la consulta del servidor ni su copia en el correo.
 
 El almacenamiento es `localStorage`, separado de la caché HTTP. Conserva hasta veinte accesos recientes, sin duplicados: solo folio, clave privada y nombre del taller. No guarda nombres de visitantes, correos, preguntas ni respuestas. El origen y el navegador delimitan dónde aparece la lista. Datos dañados o almacenamiento bloqueado no impiden enviar: si no se pudo guardar, la confirmación ofrece el enlace privado para conservarlo por otro medio. Quitar un acceso en una pestaña actualiza la lista en otras pestañas del mismo origen.
+
+## Verificación de correo
+
+Las consultas, inscripciones e intereses de servicio social requieren verificar el correo antes de comprobar si ya existe un registro. El primer envío con aviso aceptado devuelve HTTP 202 con un identificador de verificación. Todavía no hay folio ni reserva de plaza. El navegador conserva el formulario y envía de nuevo sus datos con `verificacion` y `codigoCorreo`. La API vuelve a comprobar el aviso y la disponibilidad. Solo después de verificar el correo comunica si hay un duplicado.
+
+El código sirve para un correo, trámite y actividad. Vence a los diez minutos y admite hasta cinco intentos. Para sustituirlo pulse **Volver para solicitar otro código** y envíe el formulario otra vez. Si no se puede enviar el código, el alta queda sin registrar. El modo local `archivo` deja los códigos en el buzón privado de desarrollo, por defecto en `.local/cms/correos/`.
 
 ## Copia por correo
 
@@ -19,7 +25,7 @@ El adaptador compartido con la recuperación de cuentas genera versiones de text
 
 Con `CORREO_MODO=smtp`, configure `SMTP_HOST`, `SMTP_PORT` 465/587, `SMTP_FROM` y las credenciales aplicables. El envío usa TLS. `npm run dev` carga automáticamente el `.env` de la raíz; las variables ya presentes en el proceso tienen prioridad. El puerto es `PORT` o, si se omite, 3080. Se debe detener la instancia anterior y volver a ejecutar el comando después de editar la configuración. El arranque indica SMTP o buzón local sin mostrar credenciales. Si falta `CORREO_MODO`, su valor por defecto sigue siendo `archivo`, sin correo externo, aunque existan datos SMTP. Las copias locales quedan en `.local/cms/correos/`, fuera de Git; contienen un enlace privado y deben tratarse como datos de acceso. El 6 de noviembre de 2026 se comprobó la conexión y autenticación del SMTP local. El usuario confirmó el funcionamiento de los correos en la revisión local.
 
-Si el proveedor rechaza el envío inicial, la consulta conserva su folio y su acceso y devuelve éxito de registro con advertencia de correo. Se guarda el estado y momento del intento en `correoConfirmacion` y una acción de auditoría. Al publicar una respuesta se intenta un correo separado. Su enlace usa una segunda huella privada en el mismo folio y conserva el acceso original. El panel indica el resultado del intento y la bitácora registra el estado. Los correos se generan al publicar nuevas respuestas.
+Si el proveedor rechaza la copia después del alta, la consulta conserva su folio y su acceso y devuelve éxito de registro con advertencia de correo. Se guarda el estado y momento del intento en `correoConfirmacion` y una acción de auditoría. Al publicar una respuesta se intenta un correo separado. Su enlace usa una segunda huella privada en el mismo folio y conserva el acceso original. El panel indica el resultado del intento y la bitácora registra el estado. Los correos se generan al publicar nuevas respuestas.
 
 El enlace contiene una clave aleatoria y es personal: quien lo tenga podrá leer esa consulta. El folio solo no permite verla. La clave viaja en el fragmento de la URL, que el navegador no envía al pedir la página; el cliente la presenta a la API mediante el cuerpo de una solicitud POST. El servidor conserva su huella SHA-256. No se ofrece consulta pública por nombre o correo ni se imprime la clave en la bitácora.
 
