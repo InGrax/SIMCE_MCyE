@@ -47,7 +47,19 @@ const publicador = crearPublicador({
 });
 await publicador.publicar();
 let enviarReciboConsulta;
+let codigo;
+async function confirmarCorreo(formulario, boton) {
+  const campo = formulario.getByLabel('Código de verificación', { exact: true });
+  await campo.waitFor();
+  assert.match(codigo, /^\d{8}$/);
+  await campo.fill(codigo);
+  codigo = undefined;
+  await formulario.getByRole('button', { name: boton, exact: true }).click();
+}
 const rutas = crearRutasCms({
+  enviarCorreo: async (mensaje) => {
+    codigo = mensaje.texto.match(/\d{8}/)[0];
+  },
   almacen,
   auth,
   publicador,
@@ -268,6 +280,7 @@ try {
     'Fallo de conexión muestra un aviso en español, conserva el formulario y permite reintentar',
   );
   await formularioConsulta.getByRole('button', { name: 'Enviar consulta', exact: true }).click();
+  await confirmarCorreo(formularioConsulta, 'Enviar consulta');
   await pagina.getByRole('heading', { name: 'Recibimos tu consulta', exact: true }).waitFor();
   await pagina.getByText(/Guardamos el acceso en este navegador/).waitFor();
   await pagina
@@ -331,10 +344,12 @@ try {
     .getByLabel('Correo de contacto', { exact: true })
     .fill('CONSULTA@EXAMPLE.TEST');
   await formularioDuplicado.getByRole('checkbox').check();
+  await formularioDuplicado.getByRole('button', { name: 'Enviar consulta', exact: true }).click();
+  await formularioDuplicado.getByLabel('Código de verificación').waitFor();
   const respuestaDuplicada = seguimiento.waitForResponse(
     (respuesta) => respuesta.url() === `${origen}/api/v1/publico/talleres/${taller.id}/consultas`,
   );
-  await formularioDuplicado.getByRole('button', { name: 'Enviar consulta', exact: true }).click();
+  await confirmarCorreo(formularioDuplicado, 'Enviar consulta');
   const duplicada = await respuestaDuplicada;
   assert.equal(duplicada.status(), 409);
   assert.equal((await duplicada.json()).error, 'CONSULTA_DUPLICADA');
@@ -508,6 +523,7 @@ try {
   );
   await formularioBloqueado.getByRole('checkbox').check();
   await formularioBloqueado.getByRole('button', { name: 'Enviar consulta', exact: true }).click();
+  await confirmarCorreo(formularioBloqueado, 'Enviar consulta');
   await bloqueada.getByText(/Este navegador no permitió guardar el acceso/).waitFor();
   assert.ok(
     (await bloqueada.getByLabel('Enlace privado', { exact: true }).inputValue()).includes(
@@ -543,6 +559,7 @@ try {
   await formularioSocial.getByLabel('Correo', { exact: true }).fill('interes@example.test');
   await formularioSocial.getByRole('checkbox').check();
   await formularioSocial.getByRole('button', { name: 'Enviar interés', exact: true }).click();
+  await confirmarCorreo(formularioSocial, 'Enviar interés');
   await pagina
     .getByRole('heading', { name: 'Recibimos tu solicitud de servicio social' })
     .waitFor();
@@ -679,6 +696,7 @@ try {
   await inscripcion.getByLabel('Número de cuenta', { exact: true }).fill('000000000');
   await inscripcion.getByLabel(/He leído y acepto/).check();
   await pagina.getByRole('button', { name: 'Confirmar inscripción', exact: true }).click();
+  await confirmarCorreo(inscripcion, 'Confirmar inscripción');
   await pagina.getByRole('heading', { name: 'Inscripción confirmada', exact: true }).waitFor();
   const enlaceInscripcion = await pagina
     .getByRole('link', { name: 'Consultar mi inscripción', exact: true })
@@ -706,7 +724,9 @@ try {
       },
     },
   );
-  assert.equal((await duplicado.json()).error, 'INSCRIPCION_DUPLICADA');
+  assert.equal(duplicado.status(), 202);
+  assert.deepEqual(Object.keys(await duplicado.json()), ['verificacion']);
+  assert.equal((await almacen.leer()).inscripciones.length, 1);
   reporte.flujo.push(
     'Inscripción pública interna con consentimiento, folio, foco y bloqueo de duplicados',
   );

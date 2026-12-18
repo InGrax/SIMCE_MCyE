@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useContenidoPortal } from './contextoContenido.jsx';
 import { mensajeSolicitud } from './mensajesSolicitud.js';
 import { useRecibo } from './useRecibo.js';
+import { CodigoCorreo } from './CodigoCorreo.jsx';
 import {
   enlaceConsulta,
   eventoConsultas,
@@ -19,6 +20,7 @@ export function ConsultaTaller({ taller }) {
   const [error, cambiarError] = useState('');
   const [duplicada, cambiarDuplicada] = useState(false);
   const [recibo, cambiarRecibo] = useRecibo();
+  const [verificacion, cambiarVerificacion] = useState('');
   const bloqueo = useRef(false);
   const confirmacion = useRef(null);
   useEffect(() => {
@@ -79,6 +81,11 @@ export function ConsultaTaller({ taller }) {
                 }),
               });
               const resultado = await respuesta.json();
+              if (respuesta.status === 202) {
+                cambiarVerificacion(resultado.verificacion);
+                return;
+              }
+              if (resultado.error !== 'CODIGO_INVALIDO') cambiarVerificacion('');
               if (!respuesta.ok) {
                 cambiarDuplicada(resultado.error === 'CONSULTA_DUPLICADA');
                 throw new Error(
@@ -132,6 +139,11 @@ export function ConsultaTaller({ taller }) {
                 .
               </span>
             </label>
+            <CodigoCorreo
+              verificacion={verificacion}
+              reiniciar={cambiarVerificacion}
+              ocupado={ocupado}
+            />
             {error && <p role="alert">{error}</p>}
             {duplicada && <a href={`#${idMisConsultas}`}>Ir a Mis consultas de talleres</a>}
             <button className="boton" disabled={ocupado}>

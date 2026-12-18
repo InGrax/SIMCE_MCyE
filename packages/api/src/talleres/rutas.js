@@ -20,7 +20,13 @@ import {
 import { sinAccesoPrivado } from './accesoPrivado.js';
 import { consultarInscripcion, gestionarInscripcionPropia } from './seguimientoInscripciones.js';
 
-export function crearRutasTalleres({ almacen, auth, publicador, enviarReciboConsulta }) {
+export function crearRutasTalleres({
+  almacen,
+  auth,
+  publicador,
+  enviarReciboConsulta,
+  verificarCorreo,
+}) {
   const router = express.Router();
   const cuotas = new Map();
   const cuotasConsultas = new Map();
@@ -48,25 +54,30 @@ export function crearRutasTalleres({ almacen, auth, publicador, enviarReciboCons
         .map((e) => proyectarTaller(estado, e)),
     });
   });
-  router.post('/publico/talleres/:id/inscripciones', auth.origen, async (req, res) => {
-    const ahora = Date.now();
-    for (const [ip, cuota] of cuotas) if (cuota.hasta <= ahora) cuotas.delete(ip);
-    const cuota = cuotas.get(req.ip) ?? { total: 0, hasta: ahora + 3600_000 };
-    if (cuota.total >= 5 || cuotas.size >= 10000)
-      throw new ErrorApi(
-        429,
-        'LIMITE_TASA',
-        'Se alcanzó el límite de solicitudes. Inténtalo más tarde.',
+  router.post(
+    '/publico/talleres/:id/inscripciones',
+    auth.origen,
+    verificarCorreo,
+    async (req, res) => {
+      const ahora = Date.now();
+      for (const [ip, cuota] of cuotas) if (cuota.hasta <= ahora) cuotas.delete(ip);
+      const cuota = cuotas.get(req.ip) ?? { total: 0, hasta: ahora + 3600_000 };
+      if (cuota.total >= 5 || cuotas.size >= 10000)
+        throw new ErrorApi(
+          429,
+          'LIMITE_TASA',
+          'Se alcanzó el límite de solicitudes. Inténtalo más tarde.',
+        );
+      cuota.total++;
+      cuotas.set(req.ip, cuota);
+      const resultado = await almacen.cambiar((estado) =>
+        registrarInscripcion(estado, req.params.id, req.body ?? {}),
       );
-    cuota.total++;
-    cuotas.set(req.ip, cuota);
-    const resultado = await almacen.cambiar((estado) =>
-      registrarInscripcion(estado, req.params.id, req.body ?? {}),
-    );
-    const correo = enviarReciboConsulta ? await enviarReciboConsulta(resultado) : 'no_disponible';
-    res.status(201).json({ ...resultado, correo });
-  });
-  router.post('/publico/talleres/:id/consultas', auth.origen, async (req, res) => {
+      const correo = enviarReciboConsulta ? await enviarReciboConsulta(resultado) : 'no_disponible';
+      res.status(201).json({ ...resultado, correo });
+    },
+  );
+  router.post('/publico/talleres/:id/consultas', auth.origen, verificarCorreo, async (req, res) => {
     limitar(cuotasConsultas, 5, req);
     const resultado = await almacen.cambiar((estado) =>
       registrarConsulta(estado, req.params.id, req.body ?? {}),

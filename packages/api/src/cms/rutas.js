@@ -1,4 +1,5 @@
 import express from 'express';
+import { crearVerificacionCorreo } from './verificacionCorreo.js';
 import { crearRutasUsuarios } from './usuarios.js';
 import { consultarAuditoria } from './auditoria.js';
 import { resumenDepartamento } from './resumen.js';
@@ -104,6 +105,8 @@ function conservarOrdenPublicado(entrada) {
 
 export function crearRutasCms({
   almacen,
+  enviarCorreo,
+  verificarCorreo = crearVerificacionCorreo({ almacen, enviarCorreo }),
   auth,
   publicador,
   carpetaMedios,
@@ -132,7 +135,9 @@ export function crearRutasCms({
     res.set('Cache-Control', 'no-store');
     next();
   });
-  router.use(crearRutasTalleres({ almacen, auth, publicador, enviarReciboConsulta }));
+  router.use(
+    crearRutasTalleres({ almacen, auth, publicador, enviarReciboConsulta, verificarCorreo }),
+  );
   router.use(crearRutasUsuarios({ almacen, auth }));
   if (catalogo) router.use(crearRutasCatalogo({ auth, catalogo, perfil }));
   if (operacion) router.use(crearRutasOperacion({ auth, operacion }));
@@ -154,7 +159,7 @@ export function crearRutasCms({
     const correo = enviarReciboConsulta ? await enviarReciboConsulta(resultado) : 'no_disponible';
     res.status(201).json({ ...resultado, correo });
   };
-  router.post('/publico/programas/:id/intereses', auth.origen, registrarInteres);
+  router.post('/publico/programas/:id/intereses', auth.origen, verificarCorreo, registrarInteres);
   router.post('/publico/servicio-social/consultar', auth.origen, async (req, res) => {
     limitarSeguimiento(req, 'leer', 60);
     res.json(consultarRespuesta(await almacen.leer(), req.body ?? {}, 'SS'));
@@ -167,6 +172,7 @@ export function crearRutasCms({
     '/publico/intereses',
     express.urlencoded({ extended: false, limit: '8kb' }),
     auth.origen,
+    verificarCorreo,
     registrarInteres,
   );
   const enviarMedio = async (req, res, enPanel) => {

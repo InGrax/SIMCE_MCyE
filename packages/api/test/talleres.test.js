@@ -16,6 +16,7 @@ import {
 import { proyectarTaller } from '../src/talleres/reglas.js';
 import { crearCorreoConsultas } from '../src/talleres/correoConsultas.js';
 import { configurarCorreo } from '../src/cms/correo.js';
+import { crearVerificacionCorreo } from '../src/cms/verificacionCorreo.js';
 
 const origen = 'http://localhost:3000';
 const clave = randomBytes(18).toString('base64url');
@@ -94,6 +95,7 @@ describe('talleres e inscripciones', () => {
         carpetaPortal: carpeta,
         carpetaPanel: carpeta,
         rutas: crearRutasCms({
+          verificarCorreo: (_req, _res, next) => next(),
           almacen,
           auth,
           publicador,
@@ -131,6 +133,84 @@ describe('talleres e inscripciones', () => {
       .post('/api/v1/publico/consultas-talleres/consultar')
       .set('Origin', origen)
       .send(acceso);
+
+  it('caduca la verificación social y bloquea el alta sin transporte o tras cinco errores', async () => {
+    let ahora = 0;
+    const avisos = [];
+    const programa = (await almacen.leer()).entradas.find(
+      (e) => e.tipo === 'programa' && e.publicado,
+    );
+    await almacen.cambiar((s) => {
+      s.avisoInteres = s.avisoTalleres;
+    });
+    const sitio = (verificarCorreo) =>
+      crearAplicacion({
+        cms: {
+          auth,
+          carpetaPortal: carpeta,
+          carpetaPanel: carpeta,
+          rutas: crearRutasCms({ almacen, auth, verificarCorreo }),
+        },
+      });
+    const portal = sitio(
+      crearVerificacionCorreo({
+        almacen,
+        enviarCorreo: async (m) => avisos.push(m.texto.match(/\d{8}/)[0]),
+        reloj: () => ahora,
+      }),
+    );
+    const enviar = (sitio, campos = {}) =>
+      request(sitio)
+        .post('/api/v1/publico/intereses')
+        .set('Origin', origen)
+        .send({ ...participante(), programa: programa.id, ...campos });
+    await enviar(sitio()).expect(503);
+    const primera = await enviar(portal).expect(202);
+    ahora += 600000;
+    await enviar(portal, { ...primera.body, codigoCorreo: avisos[0] }).expect(422);
+    const segunda = await enviar(portal).expect(202);
+    for (let n = 0; n < 5; n++)
+      await enviar(portal, { ...segunda.body, codigoCorreo: 'incorrecto' }).expect(422);
+    await enviar(portal, { ...segunda.body, codigoCorreo: avisos[1] }).expect(422);
+    const tercera = await enviar(portal).expect(202);
+    await enviar(portal, { ...tercera.body, codigoCorreo: avisos[2] }).expect(201);
+    await enviar(portal).expect(202);
+    expect((await almacen.leer()).intereses).toHaveLength(1);
+  });
+
+  it.each(['inscripciones', 'consultas'])(
+    'verifica el correo antes de distinguir altas y duplicados de %s',
+    async (tipo) => {
+      const mensajes = [];
+      const rutas = crearRutasCms({ almacen, auth, enviarCorreo: async (m) => mensajes.push(m) });
+      const sitio = crearAplicacion({
+        cms: { auth, rutas, carpetaPortal: carpeta, carpetaPanel: carpeta },
+      });
+      const enviar = (campos = {}) =>
+        request(sitio)
+          .post('/api/v1/publico/talleres/' + id + '/' + tipo)
+          .set('Origin', origen)
+          .send({ ...participante(), ...campos });
+      const antes = await almacen.leer();
+      const inicial = await enviar().expect(202);
+      expect(await almacen.leer()).toEqual(antes);
+      const reto = {
+        verificacion: inicial.body.verificacion,
+        codigoCorreo: mensajes[0].texto.match(/\d{8}/)[0],
+      };
+      await enviar({ ...reto, correo: 'otra@example.test' }).expect(422);
+      await enviar(reto).expect(201);
+      await enviar(reto).expect(422);
+      const repetido = await enviar().expect(202);
+      expect(repetido.body).toEqual({ verificacion: expect.any(String) });
+      expect(inicial.body).toEqual({ verificacion: expect.any(String) });
+      expect(mensajes[1].asunto).toBe(mensajes[0].asunto);
+      await enviar({
+        verificacion: repetido.body.verificacion,
+        codigoCorreo: mensajes[1].texto.match(/\d{8}/)[0],
+      }).expect(409);
+    },
+  );
 
   it('restaurar como editor conserva la propuesta operativa vigente del responsable', async () => {
     const t = tallerPrueba();

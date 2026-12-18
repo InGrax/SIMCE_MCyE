@@ -4,7 +4,7 @@ import { auditar } from '../cms/contenido.js';
 import { crearAccesoPrivado } from '../talleres/accesoPrivado.js';
 import { textoInscripcion } from '../talleres/reglas.js';
 
-export function registrarSolicitudSocial(estado, programaId, datos, ahora = new Date()) {
+export function aceptarAvisoSocial(estado, datos) {
   if (!estado.avisoInteres)
     throw new ErrorApi(
       503,
@@ -16,6 +16,10 @@ export function registrarSolicitudSocial(estado, programaId, datos, ahora = new 
     datos.versionAviso !== estado.avisoInteres.version
   )
     throw new ErrorApi(422, 'AVISO_NO_ACEPTADO', 'Lee y acepta el aviso de privacidad vigente.');
+}
+
+export function registrarSolicitudSocial(estado, programaId, datos, ahora = new Date()) {
+  aceptarAvisoSocial(estado, datos);
   const programa = estado.entradas.find(
     (e) => e.id === programaId && e.tipo === 'programa' && e.publicado,
   );

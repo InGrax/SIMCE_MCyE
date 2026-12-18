@@ -83,6 +83,7 @@ export async function configurarCms() {
   const catalogo = crearAlmacenCatalogo(almacen, db);
   const perfil = configurarPerfil();
   const rutas = crearRutasCms({
+    enviarCorreo,
     almacen,
     auth,
     publicador,

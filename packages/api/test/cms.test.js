@@ -53,7 +53,13 @@ describe('gestión de contenido y sesiones', () => {
         auth,
         carpetaPortal: carpeta,
         carpetaPanel: carpeta,
-        rutas: crearRutasCms({ almacen, auth, publicador, carpetaMedios: join(carpeta, 'medios') }),
+        rutas: crearRutasCms({
+          almacen,
+          auth,
+          publicador,
+          verificarCorreo: (_req, _res, next) => next(),
+          carpetaMedios: join(carpeta, 'medios'),
+        }),
       },
     });
     falloPublicacion = false;

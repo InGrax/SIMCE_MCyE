@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { enlaceConsulta, guardarConsulta } from './consultasGuardadas.js';
 import { useRecibo } from './useRecibo.js';
+import { CodigoCorreo } from './CodigoCorreo.jsx';
 import { mensajeSolicitud } from './mensajesSolicitud.js';
 
 const fecha = (valor) =>
@@ -17,6 +18,7 @@ export function InscripcionTaller({ taller }) {
   const [ocupado, cambiarOcupado] = useState(false);
   const [error, cambiarError] = useState('');
   const [recibo, cambiarRecibo] = useRecibo();
+  const [verificacion, cambiarVerificacion] = useState('');
   const folio = recibo?.folio;
   const bloqueo = useRef(false);
   const confirmacion = useRef(null);
@@ -55,6 +57,11 @@ export function InscripcionTaller({ taller }) {
         }),
       });
       const resultado = await respuesta.json();
+      if (respuesta.status === 202) {
+        cambiarVerificacion(resultado.verificacion);
+        return;
+      }
+      if (resultado.error !== 'CODIGO_INVALIDO') cambiarVerificacion('');
       if (!respuesta.ok) {
         if (
           ['AVISO_NO_ACEPTADO', 'AVISO_PENDIENTE', 'CUPO_AGOTADO', 'INSCRIPCION_CERRADA'].includes(
@@ -206,6 +213,11 @@ export function InscripcionTaller({ taller }) {
                     (versión {aviso.version}).
                   </span>
                 </label>
+                <CodigoCorreo
+                  verificacion={verificacion}
+                  reiniciar={cambiarVerificacion}
+                  ocupado={ocupado}
+                />
                 <button className="boton" disabled={ocupado}>
                   {ocupado ? 'Registrando…' : 'Confirmar inscripción'}
                 </button>

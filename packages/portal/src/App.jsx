@@ -16,6 +16,7 @@ import { useGaleriaAnimada, useInteraccionesPortal, useTransicionFicha } from '.
 import { SelectorSuave } from './SelectorSuave.jsx';
 import { enlaceConsulta, guardarConsulta } from './consultasGuardadas.js';
 import { useRecibo } from './useRecibo.js';
+import { CodigoCorreo } from './CodigoCorreo.jsx';
 import { mensajeSolicitud } from './mensajesSolicitud.js';
 
 function SeccionSinEntradas({ id, titulo }) {
@@ -707,10 +708,12 @@ function InteresServicioSocial({ programaSeleccionado, seleccionarPrograma }) {
   const [ocupado, cambiarOcupado] = useState(false);
   const [error, cambiarError] = useState(false);
   const [recibo, cambiarRecibo] = useRecibo();
+  const [verificacion, cambiarVerificacion] = useState('');
   const confirmacion = useRef(null);
   const bloqueo = useRef(false);
   useEffect(() => {
     cambiarRecibo(null);
+    cambiarVerificacion('');
   }, [programaSeleccionado]);
   useEffect(() => {
     if (recibo) confirmacion.current?.focus();
@@ -783,6 +786,11 @@ function InteresServicioSocial({ programaSeleccionado, seleccionarPrograma }) {
                 },
               );
               const datos = await respuesta.json();
+              if (respuesta.status === 202) {
+                cambiarVerificacion(datos.verificacion);
+                return;
+              }
+              if (datos.error !== 'CODIGO_INVALIDO') cambiarVerificacion('');
               if (!respuesta.ok) throw new Error(datos.mensaje);
               const programa = programas.find((p) => p.id === valores.programa);
               const guardado = guardarConsulta({
@@ -836,6 +844,11 @@ function InteresServicioSocial({ programaSeleccionado, seleccionarPrograma }) {
             </a>
             .
           </label>
+          <CodigoCorreo
+            verificacion={verificacion}
+            reiniciar={cambiarVerificacion}
+            ocupado={ocupado}
+          />
           <button className="boton" disabled={ocupado}>
             {ocupado ? 'Enviando…' : 'Enviar interés'}
           </button>
