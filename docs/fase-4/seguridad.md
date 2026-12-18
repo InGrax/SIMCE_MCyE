@@ -1,5 +1,7 @@
 # Seguridad de la fase 4
 
+La [validación de los 17 casos de la auditoría](validacion-auditoria.md) detalla los resultados, las pruebas de regresión y las comprobaciones que dependen del alojamiento.
+
 La matriz local cubre las rutas HTTP disponibles según §3.2 de la especificación v0.2. Las pruebas comparan el estado persistido antes y después de las escrituras denegadas. El procedimiento y las excepciones de alcance están en [matriz-local.md](matriz-local.md).
 
 | Caso   | Evidencia local                                                                                                                                       |
