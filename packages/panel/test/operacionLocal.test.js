@@ -1,10 +1,40 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { perfilOperativoInicial } from '@simce/dominio';
 import { crearBaseDatosLocal } from '../src/local/baseDatos.js';
 import { crearOperacionLocal } from '../src/local/operacion.js';
 import { crearRespaldoOperacion, leerRespaldoOperacion } from '../src/local/respaldoOperacion.js';
+
+it('bloquea una vista local ya abierta al vencer las 72 horas y conserva sus pendientes', async () => {
+  const base = crearBaseDatosLocal(crypto.randomUUID());
+  const repo = crearOperacionLocal(base);
+  const usuario = { id: crypto.randomUUID(), rol: 'operador' };
+  const destino = { uuid: crypto.randomUUID(), activo: true };
+  const crear = (cuenta) =>
+    repo.registrar(cuenta, 'CREAR_REMISION', { fecha: '2026-11-07', destinoUuid: destino.uuid });
+  const reloj = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  try {
+    await repo.aplicarPagina(usuario, 0, {
+      cursor: 1,
+      eventos: [],
+      catalogo: { destinos: [destino] },
+    });
+    await repo.preparar(usuario);
+    const local = await repo.accesoLocal();
+    await crear(local);
+    reloj.mockReturnValue(Date.now() + 72 * 3600_000);
+    expect(await repo.accesoLocal()).toBeNull();
+    await expect(crear(local)).rejects.toThrow(/acceso local/);
+    await expect(repo.modelo(local)).rejects.toThrow(/acceso local/);
+    await expect(repo.obtenerPdf(local, destino.uuid)).rejects.toThrow(/acceso local/);
+    await expect(repo.exportarRespaldo(local)).rejects.toThrow(/acceso local/);
+    expect(await repo.pendientes(usuario)).toHaveLength(1);
+  } finally {
+    reloj.mockRestore();
+    await base.delete();
+  }
+});
 
 it('migra IndexedDB, guarda operaciones y PDF en conjunto y aísla cuentas', async () => {
   const nombre = `simce-operacion-${crypto.randomUUID()}`;
@@ -56,7 +86,7 @@ it('migra IndexedDB, guarda operaciones y PDF en conjunto y aísla cuentas', asy
       perfil: perfilOperativoInicial,
     });
     await repositorio.preparar(usuario);
-    expect(await repositorio.accesoLocal()).toEqual({ ...usuario, debeCambiar: false });
+    expect(await repositorio.accesoLocal()).toMatchObject({ ...usuario, debeCambiar: false });
     const { agregadoId } = await repositorio.registrar(usuario, 'CREAR_REMISION', {
       fecha: '2026-11-07',
       destinoUuid: destino.uuid,

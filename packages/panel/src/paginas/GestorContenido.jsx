@@ -322,6 +322,31 @@ export function GestorContenido() {
   }, []);
   useEffect(() => {
     if (!sesion?.local) return;
+    const comprobar = async () => {
+      const acceso = await operacionLocal.accesoLocal().catch(() => null);
+      if (ultimaSesion.current !== sesion) return;
+      if (
+        acceso?.id !== sesion.usuario.id ||
+        acceso.venceLocal !== sesion.usuario.venceLocal ||
+        acceso.rol !== sesion.usuario.rol
+      ) {
+        recibir(null);
+        cambiarError(
+          'El acceso local terminó. Conéctate para iniciar sesión. Tus pendientes se conservaron.',
+        );
+      }
+    };
+    const vencimiento = setTimeout(comprobar, Math.max(0, sesion.usuario.venceLocal - Date.now()));
+    window.addEventListener('focus', comprobar);
+    document.addEventListener('visibilitychange', comprobar);
+    return () => {
+      clearTimeout(vencimiento);
+      window.removeEventListener('focus', comprobar);
+      document.removeEventListener('visibilitychange', comprobar);
+    };
+  }, [sesion]);
+  useEffect(() => {
+    if (!sesion?.local) return;
     const reconectar = () =>
       renovarSesion()
         .then(recibir)

@@ -42,6 +42,23 @@ function reconstruir(replica, cola, usuario) {
 }
 
 export function crearOperacionLocal(db = baseDatosLocal) {
+  async function accesoLocal() {
+    const acceso = (await db.dispositivo.get('equipo'))?.acceso;
+    return acceso?.vence > Date.now() && rolesOperativos.includes(acceso.usuario.rol)
+      ? { ...acceso.usuario, venceLocal: acceso.vence }
+      : null;
+  }
+  // La preparación es independiente de las sesiones autenticadas por la API.
+  async function exigirAcceso(usuario) {
+    if (usuario.venceLocal === undefined) return;
+    const vigente = await accesoLocal();
+    if (
+      vigente?.id !== usuario.id ||
+      vigente.rol !== usuario.rol ||
+      vigente.venceLocal !== usuario.venceLocal
+    )
+      throw new Error('El acceso local terminó. Vuelve a iniciar sesión con conexión.');
+  }
   const colaPorUsuario = (id) => db.colaOperativa.where('usuarioId').equals(id);
   async function leerReplica(id) {
     return (await db.replica.get(id)) ?? replicaVacia(id);
@@ -53,7 +70,10 @@ export function crearOperacionLocal(db = baseDatosLocal) {
   }
   return {
     modelo(usuario) {
-      return db.transaction('r', db.replica, db.colaOperativa, () => modelo(usuario));
+      return db.transaction('r', db.dispositivo, db.replica, db.colaOperativa, async () => {
+        await exigirAcceso(usuario);
+        return modelo(usuario);
+      });
     },
     async preparar(usuario) {
       if (!rolesOperativos.includes(usuario.rol))
@@ -76,12 +96,7 @@ export function crearOperacionLocal(db = baseDatosLocal) {
         });
       });
     },
-    async accesoLocal() {
-      const acceso = (await db.dispositivo.get('equipo'))?.acceso;
-      return acceso?.vence > Date.now() && rolesOperativos.includes(acceso.usuario.rol)
-        ? acceso.usuario
-        : null;
-    },
+    accesoLocal,
     actualizarAcceso(usuario) {
       return db.transaction('rw', db.dispositivo, async () => {
         const equipo = await db.dispositivo.get('equipo');
@@ -118,6 +133,7 @@ export function crearOperacionLocal(db = baseDatosLocal) {
         db.colaOperativa,
         db.pdfOperativos,
         async () => {
+          await exigirAcceso(usuario);
           const { replica, cola, vista } = await modelo(usuario);
           if (!vista.catalogo) throw new Error('Sincroniza el catálogo antes de capturar.');
           const equipo = (await db.dispositivo.get('equipo')) ?? { id: 'equipo', uuid: uuid() };
@@ -150,6 +166,7 @@ export function crearOperacionLocal(db = baseDatosLocal) {
               bytes: generarDocumentoRemision(Pdf, remision, documento),
             });
           }
+          await exigirAcceso(usuario);
           await db.dispositivo.put(equipo);
           await db.replica.put({ ...replica, secuencia: comando.secuencia });
           await db.colaOperativa.add({
@@ -163,6 +180,7 @@ export function crearOperacionLocal(db = baseDatosLocal) {
       );
     },
     async pendientes(usuario) {
+      await exigirAcceso(usuario);
       const filas = await db.colaOperativa
         .where('[usuarioId+estado]')
         .equals([usuario.id, 'PENDIENTE'])
@@ -221,7 +239,8 @@ export function crearOperacionLocal(db = baseDatosLocal) {
       });
     },
     exportarRespaldo(usuario) {
-      return db.transaction('r', db.colaOperativa, db.pdfOperativos, async () => {
+      return db.transaction('r', db.dispositivo, db.colaOperativa, db.pdfOperativos, async () => {
+        await exigirAcceso(usuario);
         const cola = (await colaPorUsuario(usuario.id).toArray())
           .filter(({ estado }) => estadosRecuperables.includes(estado))
           .map(({ comando, estado, resultado }) => ({ comando, estado, resultado }));
@@ -235,50 +254,63 @@ export function crearOperacionLocal(db = baseDatosLocal) {
       });
     },
     restaurarRespaldo(usuario, datos) {
-      return db.transaction('rw', db.replica, db.colaOperativa, db.pdfOperativos, async () => {
-        const replica = await leerReplica(usuario.id);
-        if (!replica.datos.catalogo) throw new Error('Descarga primero la réplica de la cuenta.');
-        const resumen = { recuperadas: 0, duplicadas: 0, conflictos: 0 };
-        const incidencias = replica.incidenciasRespaldo ?? [];
-        const guardarIncidencia = (tipo, uuid, alternativa) => {
-          if (
-            !incidencias.some(
-              (i) => i.tipo === tipo && i.uuid === uuid && mismoComando(i.alternativa, alternativa),
+      return db.transaction(
+        'rw',
+        db.dispositivo,
+        db.replica,
+        db.colaOperativa,
+        db.pdfOperativos,
+        async () => {
+          await exigirAcceso(usuario);
+          const replica = await leerReplica(usuario.id);
+          if (!replica.datos.catalogo) throw new Error('Descarga primero la réplica de la cuenta.');
+          const resumen = { recuperadas: 0, duplicadas: 0, conflictos: 0 };
+          const incidencias = replica.incidenciasRespaldo ?? [];
+          const guardarIncidencia = (tipo, uuid, alternativa) => {
+            if (
+              !incidencias.some(
+                (i) =>
+                  i.tipo === tipo && i.uuid === uuid && mismoComando(i.alternativa, alternativa),
+              )
             )
-          )
-            incidencias.push({ tipo, uuid, alternativa, momento: new Date().toISOString() });
-          resumen.conflictos++;
-        };
-        for (const { comando, estado, resultado } of datos.cola) {
-          const { operacionUuid, secuencia } = comando;
-          const actual = await db.colaOperativa.get([usuario.id, operacionUuid]);
-          if (!actual) {
-            await db.colaOperativa.add({
-              usuarioId: usuario.id,
-              operacionUuid,
-              comando,
-              estado,
-              resultado,
-            });
-            replica.secuencia = Math.max(replica.secuencia, secuencia);
-            resumen.recuperadas++;
-          } else if (mismoComando(actual.comando, comando)) resumen.duplicadas++;
-          else guardarIncidencia('Operación', operacionUuid, comando);
-        }
-        for (const { uuid, bytes } of datos.documentos) {
-          const actual = await db.pdfOperativos.get([usuario.id, uuid]);
-          if (!actual) await db.pdfOperativos.add({ usuarioId: usuario.id, uuid, bytes });
-          else if (
-            actual.bytes.length !== bytes.length ||
-            !actual.bytes.every((b, i) => b === bytes[i])
-          )
-            guardarIncidencia('Documento', uuid, { bytes });
-        }
-        await db.replica.put({ ...replica, incidenciasRespaldo: incidencias });
-        return resumen;
-      });
+              incidencias.push({ tipo, uuid, alternativa, momento: new Date().toISOString() });
+            resumen.conflictos++;
+          };
+          for (const { comando, estado, resultado } of datos.cola) {
+            const { operacionUuid, secuencia } = comando;
+            const actual = await db.colaOperativa.get([usuario.id, operacionUuid]);
+            if (!actual) {
+              await db.colaOperativa.add({
+                usuarioId: usuario.id,
+                operacionUuid,
+                comando,
+                estado,
+                resultado,
+              });
+              replica.secuencia = Math.max(replica.secuencia, secuencia);
+              resumen.recuperadas++;
+            } else if (mismoComando(actual.comando, comando)) resumen.duplicadas++;
+            else guardarIncidencia('Operación', operacionUuid, comando);
+          }
+          for (const { uuid, bytes } of datos.documentos) {
+            const actual = await db.pdfOperativos.get([usuario.id, uuid]);
+            if (!actual) await db.pdfOperativos.add({ usuarioId: usuario.id, uuid, bytes });
+            else if (
+              actual.bytes.length !== bytes.length ||
+              !actual.bytes.every((b, i) => b === bytes[i])
+            )
+              guardarIncidencia('Documento', uuid, { bytes });
+          }
+          await exigirAcceso(usuario);
+          await db.replica.put({ ...replica, incidenciasRespaldo: incidencias });
+          return resumen;
+        },
+      );
     },
-    obtenerPdf: (usuario, uuidDocumento) => db.pdfOperativos.get([usuario.id, uuidDocumento]),
+    async obtenerPdf(usuario, uuidDocumento) {
+      await exigirAcceso(usuario);
+      return db.pdfOperativos.get([usuario.id, uuidDocumento]);
+    },
     guardarPdf: (usuario, uuidDocumento, bytes) =>
       db.pdfOperativos.put({ usuarioId: usuario.id, uuid: uuidDocumento, bytes }),
   };
