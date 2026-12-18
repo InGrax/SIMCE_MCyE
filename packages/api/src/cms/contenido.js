@@ -291,6 +291,8 @@ export function actualizarEstado(estado) {
     solicitud.seguimientos ??= [];
     solicitud.historial ??= [];
   }
+  const areas = estado.entradas.filter((e) => e.tipo === 'area');
+  const idsArea = new Set(areas.map((a) => a.id));
   if ((estado.versionEsquema ?? 1) < 2) {
     for (const entrada of estado.entradas.filter(
       (e) => e.tipo === 'galeria' && e.validacion === 'referencia',
@@ -298,13 +300,7 @@ export function actualizarEstado(estado) {
       for (const datos of [entrada.borrador, entrada.publicado].filter(Boolean)) {
         const referencia = inicial.galeria.find((f) => f.foto === datos.foto);
         if (datos.areaId === undefined && referencia?.areaId)
-          datos.areaId =
-            estado.entradas.find(
-              (a) =>
-                a.tipo === 'area' &&
-                (a.borrador.nombre === referencia.areaId ||
-                  a.publicado?.nombre === referencia.areaId),
-            )?.id ?? '';
+          datos.areaId = areas.find((a) => a.publicado?.nombre === referencia.areaId)?.id ?? '';
       }
     }
   }
@@ -316,11 +312,9 @@ export function actualizarEstado(estado) {
   }
   for (const entrada of estado.entradas.filter((e) => e.tipo === 'galeria')) {
     for (const datos of [entrada.borrador, entrada.publicado].filter(Boolean)) {
-      const area = estado.entradas.find(
-        (a) =>
-          a.tipo === 'area' &&
-          (a.borrador.nombre === datos.areaId || a.publicado?.nombre === datos.areaId),
-      );
+      if (!datos.areaId || idsArea.has(datos.areaId)) continue;
+      // Solo las referencias antiguas guardaban el nombre en vez del identificador.
+      const area = areas.find((a) => a.publicado?.nombre === datos.areaId);
       if (area) datos.areaId = area.id;
     }
   }

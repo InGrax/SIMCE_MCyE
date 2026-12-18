@@ -606,6 +606,21 @@ describe('gestión de contenido y sesiones', () => {
       datos: { ...imagen, areaId: randomUUID() },
     }).then((r) => expect(r.status).toBe(422));
   });
+  it('conserva la asociación pública de la galería frente a nombres de borrador', async () => {
+    const inicial = await almacen.leer();
+    const imagen = inicial.entradas.find((e) => e.tipo === 'galeria' && e.publicado?.areaId);
+    const otra = inicial.entradas.find(
+      (e) => e.tipo === 'area' && e.id !== imagen.publicado.areaId,
+    );
+    await almacen.cambiar((s) => {
+      s.entradas.find((e) => e.id === otra.id).borrador.nombre = imagen.publicado.areaId;
+    });
+    const despues = await almacen.leer();
+    expect(despues.entradas.find((e) => e.id === imagen.id).publicado.areaId).toBe(
+      imagen.publicado.areaId,
+    );
+    expect(despues.revisionPortal).toBe(inicial.revisionPortal);
+  });
   it('adapta las galerías anteriores sin reemplazar contraseñas ni ediciones de la institución', async () => {
     const anterior = await almacen.leer();
     delete anterior.versionEsquema;
