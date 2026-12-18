@@ -15,6 +15,7 @@ import { ProductosPortada } from './ProductosPortada.jsx';
 import { useGaleriaAnimada, useInteraccionesPortal, useTransicionFicha } from './animaciones.js';
 import { SelectorSuave } from './SelectorSuave.jsx';
 import { enlaceConsulta, guardarConsulta } from './consultasGuardadas.js';
+import { useRecibo } from './useRecibo.js';
 import { mensajeSolicitud } from './mensajesSolicitud.js';
 
 function SeccionSinEntradas({ id, titulo }) {
@@ -705,7 +706,7 @@ function InteresServicioSocial({ programaSeleccionado, seleccionarPrograma }) {
   const [estado, cambiarEstado] = useState('');
   const [ocupado, cambiarOcupado] = useState(false);
   const [error, cambiarError] = useState(false);
-  const [recibo, cambiarRecibo] = useState(null);
+  const [recibo, cambiarRecibo] = useRecibo();
   const confirmacion = useRef(null);
   const bloqueo = useRef(false);
   useEffect(() => {

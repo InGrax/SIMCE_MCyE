@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useContenidoPortal } from './contextoContenido.jsx';
 import { mensajeSolicitud } from './mensajesSolicitud.js';
+import { useRecibo } from './useRecibo.js';
 import {
   enlaceConsulta,
   eventoConsultas,
@@ -17,7 +18,7 @@ export function ConsultaTaller({ taller }) {
   const [ocupado, cambiarOcupado] = useState(false);
   const [error, cambiarError] = useState('');
   const [duplicada, cambiarDuplicada] = useState(false);
-  const [recibo, cambiarRecibo] = useState(null);
+  const [recibo, cambiarRecibo] = useRecibo();
   const bloqueo = useRef(false);
   const confirmacion = useRef(null);
   useEffect(() => {
@@ -416,8 +417,9 @@ export function MisConsultasTaller({ tipo = 'CT' }) {
                       new URLSearchParams(location.hash.slice(1)).get(
                         fragmentoSeguimiento(tipo),
                       ) === c.folio
-                    )
-                      location.hash = tipo === 'SS' ? 'interes-servicio-social' : 'talleres';
+                    ) {
+                      location.replace(tipo === 'SS' ? '#interes-servicio-social' : '#talleres');
+                    }
                   }}
                 >
                   Quitar de este navegador

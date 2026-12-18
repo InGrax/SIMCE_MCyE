@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { enlaceConsulta, guardarConsulta } from './consultasGuardadas.js';
+import { useRecibo } from './useRecibo.js';
 import { mensajeSolicitud } from './mensajesSolicitud.js';
 
 const fecha = (valor) =>
@@ -15,8 +16,8 @@ export function InscripcionTaller({ taller }) {
   const [procedencia, cambiarProcedencia] = useState('externa');
   const [ocupado, cambiarOcupado] = useState(false);
   const [error, cambiarError] = useState('');
-  const [folio, cambiarFolio] = useState('');
-  const [recibo, cambiarRecibo] = useState(null);
+  const [recibo, cambiarRecibo] = useRecibo();
+  const folio = recibo?.folio;
   const bloqueo = useRef(false);
   const confirmacion = useRef(null);
   useEffect(() => {
@@ -63,7 +64,6 @@ export function InscripcionTaller({ taller }) {
           await consultar();
         throw new Error(resultado.mensaje ?? 'No fue posible completar la inscripción.');
       }
-      cambiarFolio(resultado.folio);
       const guardado = guardarConsulta({
         ...resultado,
         tallerNombre: taller.nombre ?? taller.titulo,

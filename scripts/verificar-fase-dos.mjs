@@ -290,6 +290,18 @@ try {
     .replaceAll('&amp;', '&');
   assert.equal(enlaceCorreo, enlacePrivado);
   assert.ok(copia.texto.includes('¿Qué materiales debo llevar al taller?'));
+  await pagina
+    .getByRole('button', { name: `Quitar ${consultaCreada.folio} de este navegador`, exact: true })
+    .click();
+  assert.equal(
+    await pagina
+      .locator('a')
+      .evaluateAll((links, url) => links.some((a) => a.href === url), enlacePrivado),
+    false,
+    'El recibo conservó el acceso retirado',
+  );
+  await pagina.goto(enlaceCorreo);
+  await pagina.getByText('Tu consulta está pendiente de respuesta.', { exact: true }).waitFor();
   await pagina.goto(`${origen}/#talleres`);
   await pagina.getByRole('heading', { name: 'Mis consultas de talleres', exact: true }).waitFor();
   await pagina
