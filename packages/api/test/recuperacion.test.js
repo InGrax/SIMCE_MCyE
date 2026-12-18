@@ -98,6 +98,14 @@ it('acepta un único uso incluso ante solicitudes concurrentes y revoca las sesi
   expect(acceso.body.usuario.debeCambiar).toBe(false);
   await restablecer(token()).expect(422);
 });
+it('mantiene el cambio obligatorio si se repite la contraseña temporal al recuperar', async () => {
+  await solicitar().expect(202);
+  const enlace = token();
+  await restablecer(enlace, clave).expect(422);
+  expect((await almacen.leer()).usuarios[0]).toMatchObject({ debeCambiar: true, hash });
+  await restablecer(enlace).expect(204);
+  expect((await almacen.leer()).usuarios[0].debeCambiar).toBe(false);
+});
 it('rechaza enlaces vencidos o alterados sin cambiar la contraseña', async () => {
   await solicitar().expect(202);
   tiempo += 30 * 60000;

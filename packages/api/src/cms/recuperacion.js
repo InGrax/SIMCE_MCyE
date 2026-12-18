@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import argon2 from 'argon2';
 import { hashClave } from './autenticacion.js';
 import { auditar } from './contenido.js';
 import { ErrorApi } from '../errores.js';
@@ -108,8 +109,10 @@ export function crearRecuperacion({
         throw enlaceInvalido();
       return { registro, usuario };
     }
-    buscar(await almacen.leer());
+    const { usuario: anterior } = buscar(await almacen.leer());
     const hash = await hashClave(req.body?.nueva);
+    if (anterior.debeCambiar && (await argon2.verify(anterior.hash, req.body.nueva)))
+      throw new ErrorApi(422, 'CLAVE_INVALIDA', 'Elige una contraseña diferente a la inicial.');
     await almacen.cambiar((s) => {
       const { registro, usuario } = buscar(s);
       usuario.hash = hash;
