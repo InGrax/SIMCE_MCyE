@@ -146,8 +146,11 @@ function sesionDatos(estado, trx, catalogo, cache) {
           .update({ documento: JSON.stringify(conflicto) });
     },
     async guardarPdf(uuid, archivo) {
-      if (!trx) (local.pdf ??= {})[uuid] = Buffer.from(archivo).toString('base64');
-      else await trx('operacion_pdf').insert({ uuid, archivo: Buffer.from(archivo) });
+      if (!trx) {
+        local.pdf ??= {};
+        if (Object.hasOwn(local.pdf, uuid)) throw new Error('El PDF ya existe.');
+        local.pdf[uuid] = Buffer.from(archivo).toString('base64');
+      } else await trx('operacion_pdf').insert({ uuid, archivo: Buffer.from(archivo) });
     },
     async obtenerPdf(uuid) {
       if (!trx) return local.pdf?.[uuid] ? Buffer.from(local.pdf[uuid], 'base64') : null;

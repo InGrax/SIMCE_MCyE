@@ -424,4 +424,48 @@ describe.each(modos)('operación persistente en %s', (modo) => {
       false,
     );
   });
+  it('conserva los bytes, folios y movimientos si dos remisiones usan el mismo documento', async () => {
+    const documentoUuid = randomUUID();
+    async function emitir() {
+      const crear = comando('CREAR_REMISION', admin, { fecha: '2026-11-07', destinoUuid });
+      const agregadoId = crear.agregadoId;
+      const linea = comando(
+        'AGREGAR_RENGLON',
+        admin,
+        {
+          origen: 'MANUAL',
+          productoUuid,
+          precioUuid,
+          fuentePrecio: 'Etiqueta verificada',
+          gramos: 470,
+          renglonUuid: randomUUID(),
+          partidaUuid: randomUUID(),
+        },
+        { agregadoId, versionBase: 1 },
+      );
+      const cerrar = comando(
+        'CERRAR_REMISION',
+        admin,
+        { documentoUuid },
+        { agregadoId, versionBase: 2 },
+      );
+      const respuestas = await enviar(admin, crear, linea, cerrar);
+      expect(respuestas.slice(0, 2).map((r) => r.estado)).toEqual(['APLICADA', 'APLICADA']);
+      return respuestas[2];
+    }
+    expect((await emitir()).estado).toBe('APLICADA');
+    const antes = await servicio.datos();
+    const pdf = await servicio.pdf(documentoUuid);
+    const series = (await almacen.leer()).operacion?.series;
+    const segundo = await emitir();
+    const otro = crearServicioOperacion(
+      crearAlmacenOperacion(db ? almacen : new AlmacenCmsArchivo(almacen.archivo), catalogo, db),
+    );
+    expect(pdf.equals(await otro.pdf(documentoUuid))).toBe(true);
+    expect(segundo).toMatchObject({ estado: 'RECHAZADA', codigo: 'DOCUMENTO_DUPLICADO' });
+    const despues = await otro.datos();
+    expect(despues.documentos).toEqual(antes.documentos);
+    expect(despues.movimientos).toEqual(antes.movimientos);
+    expect((await almacen.leer()).operacion?.series).toEqual(series);
+  });
 });

@@ -309,9 +309,10 @@ function cerrar(estado, remision, comando, contexto) {
     emitidoEn: ocurridaEn,
     plantilla: 'envio-carta-v1',
   };
-  comprobarVersion(
-    estado.documentos.find((d) => d.uuid === documento.uuid),
-    0,
+  exigir(
+    !estado.documentos.some((d) => d.uuid === documento.uuid),
+    'DOCUMENTO_DUPLICADO',
+    'El identificador del documento ya está en uso. Revisa el cierre de la remisión.',
   );
   const faltantes = faltantesRemision(remision, estado.movimientos);
   const existentes = new Set(estado.movimientos.map((m) => m.uuid));

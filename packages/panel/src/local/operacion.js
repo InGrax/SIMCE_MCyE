@@ -160,7 +160,7 @@ export function crearOperacionLocal(db = baseDatosLocal) {
           if (Pdf) {
             const remision = cambios.find((c) => c.tipo === 'remisiones').registro;
             const documento = cambios.find((c) => c.tipo === 'documentos').registro;
-            await db.pdfOperativos.put({
+            await db.pdfOperativos.add({
               usuarioId: usuario.id,
               uuid: documento.uuid,
               bytes: generarDocumentoRemision(Pdf, remision, documento),
