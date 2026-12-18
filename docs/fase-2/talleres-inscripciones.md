@@ -4,7 +4,7 @@ El gestor conserva la edición y publicación de talleres de Fase 1. La responsa
 
 ## Preparar un taller
 
-1. Compilar con `npm run build` e iniciar el entorno integrado con `npm run dev:fase1`. La cuenta local existente se conserva.
+1. Compilar con `npm run build` e iniciar el entorno integrado con `npm run dev`. La cuenta local existente se conserva.
 2. Entrar en `/panel/`, seleccionar «Talleres», crear el contenido y guardar el borrador con sus fechas de inicio y conclusión.
 3. Completar el contenido temático, sede, cupo y apertura/cierre en «Inscripciones del taller». Las horas se presentan en Ciudad de México y la API recibe instantes UTC. Guardar la inscripción.
 4. Revisar y publicar el contenido. Un editor prepara el contenido; solo responsable y administrador publican y administran inscripciones.
@@ -16,9 +16,9 @@ Una edición del contenido continúa siendo borrador hasta publicarla. Los cambi
 
 El aviso inicial `simce-2026-11-06-v1` fue autorizado por el usuario. La versión vigente es `simce-2026-11-06-v5`, disponible en `/privacidad/simce-2026-11-06-v5.html`, e incorpora las consultas y respuestas de talleres, el guardado de accesos, la copia por correo y el seguimiento privado de la inscripción con historial y acciones propias. El pie del portal y los formularios permiten consultar el aviso sin sesión ni JavaScript. Los HTML v1, v2 y v3 se conservan sin cambios para acreditar los consentimientos anteriores.
 
-El lanzador `dev:fase1` usa la versión vigente por defecto para interés, consultas e inscripciones. `AVISO_TALLERES_URL` y `AVISO_TALLERES_VERSION` permiten sobrescribirla. Las rutas relativas se admiten únicamente con su respectiva versión incluida; los avisos externos mantienen la exigencia de HTTPS y no pueden contener credenciales. Una versión no puede reutilizarse con otra URL.
+El lanzador `npm run dev` usa la versión vigente por defecto para interés, consultas e inscripciones. `AVISO_TALLERES_URL` y `AVISO_TALLERES_VERSION` permiten sobrescribirla. Las rutas relativas se admiten únicamente con su respectiva versión incluida; los avisos externos mantienen la exigencia de HTTPS y no pueden contener credenciales. Una versión no puede reutilizarse con otra URL.
 
-El archivo `.env.example` mantiene los valores vacíos para que cada alojamiento configure la activación. En producción, configure ambos valores con la ruta y versión indicadas; la ruta heredará el origen HTTPS real. Para deshabilitar un formulario local, establezca explícitamente su URL y versión vacías y reinicie. Si carga `.env` con `node --env-file=.env scripts/iniciar-fase-uno.mjs`, sus valores vacíos también deshabilitan el formulario. Los registros y las versiones anteriores no se borran. Un formulario abierto con una versión anterior se rechaza al enviar.
+El archivo `.env.example` mantiene los valores vacíos para que cada alojamiento configure la activación. En producción, configure ambos valores con la ruta y versión indicadas; la ruta heredará el origen HTTPS real. Para deshabilitar un formulario local, establezca explícitamente su URL y versión vacías y reinicie. Si carga `.env` con `node --env-file=.env scripts/iniciar-desarrollo.mjs`, sus valores vacíos también deshabilitan el formulario. Los registros y las versiones anteriores no se borran. Un formulario abierto con una versión anterior se rechaza al enviar.
 
 ## Consultar asistentes
 

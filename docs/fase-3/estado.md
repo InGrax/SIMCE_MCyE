@@ -13,7 +13,7 @@ La implementación local del alcance obligatorio de RF-4 a RF-9 de la especifica
 
 ## Prueba local
 
-1. Con Node.js 24, ejecuta `npm ci`, `npm run build` y `npm run dev:fase1`. Abre el panel en `http://127.0.0.1:3080/panel/`. Si el navegador ya tiene instalada la versión anterior, cierra sus pestañas y abre el panel con conexión para que se active la versión nueva.
+1. Con Node.js 24, ejecuta `npm ci`, `npm run build` y `npm run dev`. Abre el panel en `http://127.0.0.1:3080/panel/`. Si el navegador ya tiene instalada la versión anterior, cierra sus pestañas y abre el panel con conexión para que se active la versión nueva.
 2. Con una cuenta responsable o administradora, entra a **Operación → Catálogo** y crea una línea, una especie, un destino, un producto y un precio. El catálogo operativo se administra por separado del portal público. La base inicia vacía. Para un ensayo, usa el PLU `010101`, un precio de `185.00` MXN/kg y el código `2010101086955`. La lectura verificada produce `0.470 kg` y `$86.95`.
 3. Desde **Operación**, espera la primera sincronización y elige **Preparar dispositivo**. Instala el panel desde el navegador si vas a usarlo en modo aplicación. La preparación admite el acceso local de esa cuenta durante 72 horas. El dispositivo debe estar bajo control de la persona operadora. Al cerrar sesión se bloquea el acceso local y se conserva la cola para el próximo ingreso autorizado.
 4. En **Inventario**, registra un lote y verifica el kardex. Responsable y administrador también pueden registrar apertura al corte y ajustes de ambos signos. Para una merma, ajuste o cancelación se pide el motivo.
@@ -42,7 +42,7 @@ El perfil de prueba usa EAN-13 con prefijo `2`, seis dígitos de PLU, cinco de i
 
 ## Prueba de operación del 11 de noviembre de 2026
 
-- La instalación limpia, la compilación y el arranque con `npm run dev:fase1` pasaron en una instancia aislada. Se creó el catálogo sintético desde el panel. La etiqueta `2010101086955` produjo `0.470 kg` y `$86.95` con un precio de `$185.00/kg`.
+- La instalación limpia, la compilación y el arranque del entorno local pasaron en una instancia aislada. Se creó el catálogo sintético desde el panel. La etiqueta `2010101086955` produjo `0.470 kg` y `$86.95` con un precio de `$185.00/kg`.
 - El lote de `2.500 kg` y el cierre de una remisión de `1.000 kg` se guardaron sin conexión. Al reconectar, la cola se vació, el servidor asignó el folio `REM-2026-000001` y el kardex mostró `1.500 kg`. El PDF provisional coincidió por SHA-256 con la copia del servidor.
 - Se resolvió un conflicto de versión desde **Por revisar** y se descargaron reportes CSV y PDF. Un perfil nuevo recuperó cinco operaciones y un PDF provisional desde el respaldo. Al repetir la importación, el panel identificó las cinco operaciones duplicadas.
 
