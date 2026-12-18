@@ -225,15 +225,24 @@ export function crearRutasCatalogo({ auth, catalogo, perfil = perfilOperativoIni
     );
   });
   router.get('/productos', async (req, res) => {
-    const fecha = fechaValida(req.query.fecha ?? fechaMexico.format());
+    const hoy = fechaMexico.format();
+    const fecha = fechaValida(req.query.fecha ?? hoy);
+    const puedeVerHistorico = operan.includes(req.usuario.rol);
+    if (!puedeVerHistorico && fecha !== hoy)
+      throw new ErrorApi(403, 'SIN_PERMISO', 'Solo puedes consultar los precios de hoy.');
     const estado = await catalogo.leer();
     res.json({
       fecha,
-      productos: estado.productos.sort(ordenarNombre).map((p) => ({
-        ...p,
-        unidad: 'kg',
-        precio: precioAplicable(estado, p.uuid, fecha),
-      })),
+      productos: estado.productos.sort(ordenarNombre).map((p) => {
+        const precio = precioAplicable(estado, p.uuid, fecha);
+        const producto = { ...p, unidad: 'kg', precio };
+        if (!puedeVerHistorico) {
+          delete producto.precio_bascula_uuid;
+          delete producto.plu_retirados;
+          if (precio) producto.precio = { precio_kg_centavos: precio.precio_kg_centavos };
+        }
+        return producto;
+      }),
     });
   });
   router.get('/productos/exportar-bascula', auth.permitir(administran), async (_req, res) => {

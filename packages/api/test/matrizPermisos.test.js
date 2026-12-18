@@ -285,6 +285,28 @@ describe('matriz completa de rutas locales de §3.2', () => {
       }
     expect(await almacen.leer()).toEqual(antes);
   });
+  it('SEC-01: también reserva los precios por fecha en el listado general', async () => {
+    const producto = (await prueba.catalogo.leer()).productos[0];
+    const precios = ['2000-01-01', '2001-01-01'].map((vigente_desde, i) => ({
+      uuid: randomUUID(),
+      producto_uuid: producto.uuid,
+      vigente_desde,
+      precio_kg_centavos: 1000 + i,
+      motivo: 'Revisión interna',
+    }));
+    await almacen.cambiar((s) => s.catalogoOperativo.precios.push(...precios));
+    const ruta = '/productos?fecha=2000-06-01';
+    await api('editor', 'get', ruta).expect(403);
+    const lista = await api('operador', 'get', ruta).expect(200);
+    expect(lista.body.productos.find((p) => p.uuid === producto.uuid).precio).toMatchObject(
+      precios[0],
+    );
+    const actual = await api('editor', 'get', '/productos').expect(200);
+    for (const p of actual.body.productos) {
+      expect(p).not.toHaveProperty('precio_bascula_uuid');
+      if (p.precio) expect(Object.keys(p.precio)).toEqual(['precio_kg_centavos']);
+    }
+  });
   it('mantiene acceso público y catálogo interno permitido, sin histórico para editor', async () => {
     for (const rol of todos) await api(rol, 'get', '/publico/contenido').expect(200);
     for (const rol of todos.filter(Boolean)) await api(rol, 'get', '/productos').expect(200);
